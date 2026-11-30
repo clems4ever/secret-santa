@@ -561,3 +561,88 @@ func TestDeleteDrawnGroupIsPersisted(t *testing.T) {
 		t.Fatalf("deleted group came back after restart: %v", err)
 	}
 }
+
+// oneGiftEach counts gifts directly (independently of ValidateAssignments):
+// every member must give exactly one gift and be gifted exactly once, and
+// only members may be involved.
+func oneGiftEach(members []santa.User, assignments map[string]string) error {
+	gives := map[string]int{}
+	receives := map[string]int{}
+	for giver, receiver := range assignments {
+		gives[giver]++
+		receives[receiver]++
+	}
+	for _, m := range members {
+		if gives[m.ID] != 1 {
+			return fmt.Errorf("%s gives %d gifts, want 1", m.ID, gives[m.ID])
+		}
+		if receives[m.ID] != 1 {
+			return fmt.Errorf("%s is gifted %d times, want 1", m.ID, receives[m.ID])
+		}
+		delete(gives, m.ID)
+		delete(receives, m.ID)
+	}
+	if len(gives) != 0 || len(receives) != 0 {
+		return fmt.Errorf("gifts involve non-members: givers %v, receivers %v", gives, receives)
+	}
+	return nil
+}
+
+func assertOneGiftEach(t *testing.T, label string, members []santa.User, assignments map[string]string) {
+	t.Helper()
+	if err := oneGiftEach(members, assignments); err != nil {
+		t.Fatalf("%s: %v (%v)", label, err, assignments)
+	}
+}
+
+func TestNobodyIsGiftedTwiceAndEveryoneHasAGiftToGive(t *testing.T) {
+	shufflers := map[string]santa.Shuffler{"seeded": seeded(42), "production": rand.Shuffle}
+	for name, shuffle := range shufflers {
+		for n := santa.MinMembersToDraw; n <= 100; n++ {
+			for round := 0; round < 30; round++ {
+				svc := service(shuffle)
+				members := users(n)
+				p := group(t, svc, members)
+				p, err := svc.Draw(ctx, p.ID, "u00")
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertOneGiftEach(t, fmt.Sprintf("%s draw n=%d", name, n), members, p.Assignments)
+			}
+		}
+	}
+}
+
+func TestRedrawsKeepOneGiftEach(t *testing.T) {
+	for _, n := range []int{3, 4, 5, 8, 13, 50} {
+		svc := service(rand.Shuffle)
+		members := users(n)
+		p := group(t, svc, members)
+		p, _ = svc.Draw(ctx, p.ID, "u00")
+		for i := 0; i < 200; i++ {
+			var err error
+			if p, err = svc.Redraw(ctx, p.ID, "u00"); err != nil {
+				t.Fatal(err)
+			}
+			assertOneGiftEach(t, fmt.Sprintf("redraw %d n=%d", i, n), members, p.Assignments)
+		}
+	}
+}
+
+func TestOneGiftEachCheckCatchesBrokenDraws(t *testing.T) {
+	// The check itself must reject the mistakes it is meant to catch.
+	members := users(3)
+	for name, bad := range map[string]map[string]string{
+		"someone gifted twice":   {"u00": "u01", "u01": "u02", "u02": "u01"},
+		"someone gives nothing":  {"u00": "u01", "u01": "u02"},
+		"gift to a non-member":   {"u00": "u01", "u01": "u02", "u02": "zz"},
+		"gift from a non-member": {"u00": "u01", "u01": "u02", "u02": "u00", "zz": "u00"},
+	} {
+		if err := oneGiftEach(members, bad); err == nil {
+			t.Errorf("check accepted a broken draw: %s", name)
+		}
+	}
+	if err := oneGiftEach(members, map[string]string{"u00": "u01", "u01": "u02", "u02": "u00"}); err != nil {
+		t.Errorf("check rejected a valid draw: %v", err)
+	}
+}

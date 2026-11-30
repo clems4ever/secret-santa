@@ -168,3 +168,31 @@ func TestOrganizerDeletesGroupForEveryone(t *testing.T) {
 		t.Fatalf("second delete = %d", code)
 	}
 }
+
+func TestEachMemberGivesOneGiftAndIsGiftedOnce(t *testing.T) {
+	// Seen from each member's own screen: everybody has someone to gift and,
+	// tallied across all members, nobody is gifted twice. Checked after the
+	// draw and after several redraws.
+	h, auth := bigGroup(t, 12)
+	call(t, h, "u0", "POST", "/api/projects/p1/draw", "", nil)
+	for round := 0; round < 6; round++ {
+		gifted := map[string]int{}
+		for id := range auth {
+			var v ProjectView
+			call(t, h, id, "GET", "/api/projects/p1", "", &v)
+			if v.Giftee == nil {
+				t.Fatalf("round %d: %s has nobody to gift", round, id)
+			}
+			if v.Giftee.ID == id {
+				t.Fatalf("round %d: %s gifts themselves", round, id)
+			}
+			gifted[v.Giftee.ID]++
+		}
+		for id := range auth {
+			if gifted[id] != 1 {
+				t.Fatalf("round %d: %s is gifted %d times: %v", round, id, gifted[id], gifted)
+			}
+		}
+		call(t, h, "u0", "POST", "/api/projects/p1/redraw", "", nil)
+	}
+}
