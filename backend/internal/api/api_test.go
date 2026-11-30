@@ -263,3 +263,48 @@ func TestEventDateAndEditing(t *testing.T) {
 		t.Errorf("create bad body = %d", code)
 	}
 }
+
+func TestOthersOnlySeeFirstNameAndInitial(t *testing.T) {
+	auth := headerAuth{
+		"a": {ID: "a", Name: "Alice Martin", Email: "alice@example.com"},
+		"b": {ID: "b", Name: "Bob Chen", Email: "bob@example.com"},
+		"c": {ID: "c", Name: "carla.gomez@example.com", Email: "carla.gomez@example.com"},
+	}
+	svc := santa.NewService(store.NewMemory(), func() string { return "p1" }, time.Now, noShuffle)
+	h := http.NewServeMux()
+	New(svc, auth, slog.New(slog.NewTextHandler(io.Discard, nil))).Routes(h)
+	call(t, h, "a", "POST", "/api/projects", `{"title":"Party"}`, nil)
+	call(t, h, "b", "POST", "/api/projects/p1/join", "", nil)
+	call(t, h, "c", "POST", "/api/projects/p1/join", "", nil)
+	call(t, h, "a", "POST", "/api/projects/p1/draw", "", nil)
+
+	for _, viewer := range []string{"a", "b", "c"} {
+		for _, path := range []string{"/api/projects/p1", "/api/projects"} {
+			req := httptest.NewRequest("GET", path, nil)
+			req.Header.Set("X-User", viewer)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			body := rec.Body.String()
+			for _, secret := range []string{"Martin", "Chen", "@example.com", "gomez", "Gomez"} {
+				if strings.Contains(body, secret) {
+					t.Fatalf("%s's %s response leaks %q: %s", viewer, path, secret, body)
+				}
+			}
+		}
+	}
+	var v ProjectView
+	call(t, h, "b", "GET", "/api/projects/p1", "", &v)
+	names := []string{}
+	for _, m := range v.Members {
+		names = append(names, m.Name)
+	}
+	if strings.Join(names, ",") != "Alice M.,Bob C.,Carla G." || v.Owner.Name != "Alice M." || v.Giftee.Name != "Carla G." {
+		t.Fatalf("names = %v, owner %q, giftee %+v", names, v.Owner.Name, v.Giftee)
+	}
+	// People still see their own full profile.
+	var me santa.User
+	call(t, h, "b", "GET", "/api/me", "", &me)
+	if me.Name != "Bob Chen" || me.Email != "bob@example.com" {
+		t.Fatalf("me = %+v", me)
+	}
+}

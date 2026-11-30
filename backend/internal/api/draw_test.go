@@ -79,7 +79,7 @@ func TestEveryMemberSeesAValidMatch(t *testing.T) {
 		// Names shown must match the person.
 		var me ProjectView
 		call(t, h, "u1", "GET", "/api/projects/p1", "", &me)
-		if me.Giftee.Name != "Name "+me.Giftee.ID {
+		if me.Giftee.Name != santa.PublicName("Name "+me.Giftee.ID) {
 			t.Fatalf("giftee name mismatch: %+v", me.Giftee)
 		}
 	}

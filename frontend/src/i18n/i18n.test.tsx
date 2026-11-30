@@ -144,7 +144,7 @@ describe('language in the app', () => {
     renderApp(api)
     expect(await screen.findByText('Vos Secret Santa')).toBeInTheDocument()
     expect(screen.getByText('Bonjour Alice')).toBeInTheDocument()
-    expect(screen.getByText('3 membres')).toBeInTheDocument()
+    expect(await screen.findByText('3 membres')).toBeInTheDocument()
     expect(screen.getByText('Ouvert')).toBeInTheDocument()
 
     await userEvent.click(screen.getByText('Fête'))
@@ -159,7 +159,7 @@ describe('language in the app', () => {
     expect(await screen.findByText('Le tirage a eu lieu !')).toBeInTheDocument()
     expect(screen.getByText(/Tirage du 20 déc/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Découvrir à qui j’offre' }))
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob Chen')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob C.')
 
     // Server errors are translated from their code.
     api.failNext = new ApiError(403, 'only the organizer can do that', 'forbidden')

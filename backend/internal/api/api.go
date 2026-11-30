@@ -85,7 +85,10 @@ func optional(s string) *string {
 	return &s
 }
 
-func person(u santa.User) Person { return Person{ID: u.ID, Name: u.Name, Picture: u.Picture} }
+// person is what other people see of a member: never the full last name.
+func person(u santa.User) Person {
+	return Person{ID: u.ID, Name: santa.PublicName(u.Name), Picture: u.Picture}
+}
 
 func view(p *santa.Project, viewer string) ProjectView {
 	v := ProjectView{

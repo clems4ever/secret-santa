@@ -48,7 +48,7 @@ describe('ProjectPage as organizer', () => {
     expect(screen.queryByLabelText(/remove/i)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /unwrap my match/i }))
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob Chen')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob C.')
     expect(screen.getByTestId('confetti')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /hide/i }))
     expect(screen.queryByTestId('giftee-name')).not.toBeInTheDocument()
@@ -58,22 +58,22 @@ describe('ProjectPage as organizer', () => {
     const api = new FakeApi(alice)
     const id = api.seed(alice, 'Party', [bob, carla])
     renderApp(api, `/p/${id}`)
-    expect(screen.queryByRole('button', { name: 'Remove Alice Martin' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove Alice M.' })).not.toBeInTheDocument()
 
     // Cancelling keeps them.
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove Bob Chen' }))
-    let d = await screen.findByRole('dialog', { name: 'Remove Bob Chen?' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Bob C.' }))
+    let d = await screen.findByRole('dialog', { name: 'Remove Bob C.?' })
     expect(within(d).getByText(/won't be part of the draw/)).toBeInTheDocument()
     await userEvent.click(within(d).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(api.projects.get(id)!.members).toHaveLength(3)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Bob Chen' }))
-    d = await screen.findByRole('dialog', { name: 'Remove Bob Chen?' })
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Bob C.' }))
+    d = await screen.findByRole('dialog', { name: 'Remove Bob C.?' })
     await userEvent.click(within(d).getByRole('button', { name: 'Remove' }))
-    expect(await screen.findByText('Bob Chen was removed from the group.')).toBeInTheDocument()
+    expect(await screen.findByText('Bob C. was removed from the group.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: 'Remove Bob Chen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove Bob C.' })).not.toBeInTheDocument()
     expect(api.projects.get(id)!.members.map((m) => m.id)).toEqual(['a', 'c'])
     // Down to 2 members: the draw waits for one more person.
     expect(screen.getByText('Invite at least 1 more person to draw names.')).toBeInTheDocument()
@@ -83,12 +83,12 @@ describe('ProjectPage as organizer', () => {
     const api = new FakeApi(alice)
     const id = api.seed(alice, 'Party', [bob, carla])
     renderApp(api, `/p/${id}`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove Carla Gómez' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Carla G.' }))
     api.failNext = new ApiError(403, 'only the organizer can do that', 'forbidden')
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
     expect(await screen.findByText('Only the organizer can do that.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: 'Remove Carla Gómez' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove Carla G.' })).toBeInTheDocument()
     expect(api.projects.get(id)!.members).toHaveLength(3)
   })
 
@@ -167,10 +167,10 @@ describe('ProjectPage as guest or member', () => {
     const api = new FakeApi(bob)
     const id = api.seed(alice, 'Party')
     renderApp(api, `/p/${id}`)
-    expect(await screen.findByText('Alice Martin invited you')).toBeInTheDocument()
+    expect(await screen.findByText('Alice M. invited you')).toBeInTheDocument()
     expect(screen.queryByLabelText('Invite link')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Group options' })).not.toBeInTheDocument()
-    expect(screen.getByText('Organized by Alice Martin')).toBeInTheDocument()
+    expect(screen.getByText('Organized by Alice M.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Join group' }))
     expect(await screen.findByText('Waiting for Alice to draw names. Come back here to see who you gift.')).toBeInTheDocument()
     expect(screen.getByText("You're in! 🎉")).toBeInTheDocument()
@@ -185,7 +185,7 @@ describe('ProjectPage as guest or member', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Group options' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /leave group/i }))
     await userEvent.click(within(await dialog()).getByRole('button', { name: 'Leave' }))
-    expect(await screen.findByText('Alice Martin invited you')).toBeInTheDocument()
+    expect(await screen.findByText('Alice M. invited you')).toBeInTheDocument()
   })
 
   it('tells outsiders that names were drawn', async () => {
@@ -202,7 +202,7 @@ describe('ProjectPage as guest or member', () => {
     const id = api.seed(carla, 'Party')
     renderApp(api, `/p/${id}`)
     await screen.findByText('Party')
-    expect(screen.getAllByRole('img', { name: 'Carla Gómez' })[0]).toHaveAttribute('src', 'https://img/c.png')
+    expect(screen.getAllByRole('img', { name: 'Carla G.' })[0]).toHaveAttribute('src', 'https://img/c.png')
   })
 
   it('shows not found for missing groups', async () => {
@@ -243,7 +243,7 @@ describe('ProjectPage live updates and sharing', () => {
     const id = api.seed(alice, 'Party')
     renderPage(api, id, 20)
     await screen.findByText('Waiting for members')
-    api.projects.get(id)!.members.push({ id: 'b', name: 'Bob Chen' }, { id: 'c', name: 'Carla Gómez' })
+    api.projects.get(id)!.members.push({ id: 'b', name: 'Bob C.' }, { id: 'c', name: 'Carla G.' })
     expect(await screen.findByText('Ready to draw')).toBeInTheDocument()
   })
 
@@ -280,6 +280,21 @@ describe('ProjectPage live updates and sharing', () => {
   })
 })
 
+describe('Member names', () => {
+  it('shows only first names and initials of members, but your own full name in the header', async () => {
+    const api = new FakeApi(alice)
+    const id = api.seed(alice, 'Party', [bob, carla])
+    renderApp(api, `/p/${id}`)
+    const members = within((await screen.findByText('Members')).closest('.mantine-Card-root') as HTMLElement)
+    expect(members.getByText('Bob C.')).toBeInTheDocument()
+    expect(members.getByText('Carla G.')).toBeInTheDocument()
+    expect(members.getByText(/Alice M\./)).toBeInTheDocument()
+    expect(screen.queryByText('Bob Chen')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Gómez/)).not.toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('Alice Martin')).toBeInTheDocument()
+  })
+})
+
 describe('Removed member', () => {
   it('sees the invitation again on their open page', async () => {
     const api = new FakeApi(bob)
@@ -295,7 +310,7 @@ describe('Removed member', () => {
     )
     await screen.findByText(/Waiting for Alice/)
     api.projects.get(id)!.members = api.projects.get(id)!.members.filter((m) => m.id !== 'b')
-    expect(await screen.findByText('Alice Martin invited you')).toBeInTheDocument()
+    expect(await screen.findByText('Alice M. invited you')).toBeInTheDocument()
   })
 })
 
@@ -313,7 +328,7 @@ describe('Redraw', () => {
     const { api, id } = await drawnGroupAsOwner()
     expect(screen.getByText(/Drawn Dec 20/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /unwrap my match/i }))
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob Chen')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob C.')
 
     // Cancelling keeps everything as it was.
     await userEvent.click(screen.getByRole('button', { name: /redraw names/i }))
@@ -322,7 +337,7 @@ describe('Redraw', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(api.draws).toBe(1)
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob Chen')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob C.')
 
     // Confirming redraws, hides the old reveal and shows the new match.
     await userEvent.click(screen.getByRole('button', { name: /redraw names/i }))
@@ -332,7 +347,7 @@ describe('Redraw', () => {
     expect(api.draws).toBe(2)
     expect(screen.queryByTestId('giftee-name')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /unwrap my match/i }))
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Carla Gómez')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Carla G.')
     expect(api.projects.get(id)!.assignments).toEqual({ a: 'c', b: 'a', c: 'b' })
   })
 
@@ -352,7 +367,7 @@ describe('Redraw', () => {
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Redraw' }))
     expect(await screen.findByText('only the organizer can do that')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /unwrap my match/i }))
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob Chen')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Bob C.')
   })
 
   it('is not offered before the draw or to other members', async () => {
@@ -388,7 +403,7 @@ describe('Redraw', () => {
       '/p/:id',
     )
     await userEvent.click(await screen.findByRole('button', { name: /unwrap my match/i }))
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Carla Gómez')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Carla G.')
 
     api.user = alice
     await api.redraw(id) // bob -> alice
@@ -396,6 +411,6 @@ describe('Redraw', () => {
     expect(await screen.findByText('Names were redrawn')).toBeInTheDocument()
     expect(screen.queryByTestId('giftee-name')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /unwrap my match/i }))
-    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Alice Martin')
+    expect(screen.getByTestId('giftee-name')).toHaveTextContent('Alice M.')
   })
 })

@@ -17,6 +17,14 @@ export const alice: User = { id: 'a', name: 'Alice Martin', email: 'alice@exampl
 export const bob: User = { id: 'b', name: 'Bob Chen', email: 'bob@example.com' }
 export const carla: User = { id: 'c', name: 'Carla Gómez', email: 'carla@example.com', picture: 'https://img/c.png' }
 
+/** Like the backend: others only see a first name and last-name initial. */
+function publicName(full: string): string {
+  const parts = full.trim().split(/\s+/)
+  return parts.length < 2 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`
+}
+
+const asPublic = (p: Person): Person => ({ ...p, name: publicName(p.name) })
+
 /** In-memory double of the backend, following the same rules. */
 export class FakeApi implements Api {
   user: User | null
@@ -55,11 +63,11 @@ export class FakeApi implements Api {
       eventDate: p.eventDate,
       createdAt: p.createdAt,
       drawnAt: p.drawnAt,
-      owner,
-      members: [...p.members],
+      owner: asPublic(owner),
+      members: p.members.map(asPublic),
       isOwner: p.ownerId === viewer,
       isMember: p.members.some((m) => m.id === viewer),
-      giftee: p.members.find((m) => m.id === gifteeId) ?? null,
+      giftee: ((g) => (g ? asPublic(g) : null))(p.members.find((m) => m.id === gifteeId)),
     }
   }
 

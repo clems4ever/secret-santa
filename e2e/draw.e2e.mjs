@@ -32,6 +32,8 @@ for (let i = 0; ; i++) {
 
 const browser = await chromium.launch()
 const failures = []
+// Other members are shown as first name + last-name initial.
+const short = (full) => full.replace(/^(\S+).*\s(\S)\S*$/, '$1 $2.')
 async function signIn(name, mobile = false) {
   const ctx = await browser.newContext(mobile ? devices['iPhone 13'] : { viewport: { width: 1280, height: 860 } })
   const page = await ctx.newPage()
@@ -52,6 +54,11 @@ async function unwrap(page) {
 function checkLoop(matches, people) {
   const givers = Object.keys(matches).sort()
   assert.deepEqual(givers, [...people].sort(), 'everyone has a match')
+  const toFull = Object.fromEntries(people.map((p) => [short(p), p]))
+  for (const [giver, shown] of Object.entries(matches)) {
+    assert.ok(toFull[shown], `${giver}'s match "${shown}" is shown as first name + initial`)
+    matches[giver] = toFull[shown]
+  }
   assert.deepEqual(Object.values(matches).sort(), [...people].sort(), 'everyone receives exactly once')
   for (const [giver, receiver] of Object.entries(matches)) assert.notEqual(giver, receiver, `${giver} drew themselves`)
   let cur = people[0]
@@ -97,14 +104,14 @@ try {
   await faridEarly.getByRole('button', { name: 'Join group' }).click()
   await faridEarly.getByText("You're in!", { exact: true }).waitFor()
   await alice.reload()
-  await alice.getByRole('button', { name: 'Remove Farid Haddad' }).click()
-  const removeDialog = alice.getByRole('dialog', { name: 'Remove Farid Haddad?' })
+  await alice.getByRole('button', { name: 'Remove Farid H.' }).click()
+  const removeDialog = alice.getByRole('dialog', { name: 'Remove Farid H.?' })
   if (shots) {
     await alice.waitForTimeout(400)
     await alice.screenshot({ path: `${shots}/remove-dialog.png` })
   }
   await removeDialog.getByRole('button', { name: 'Remove' }).click()
-  await alice.getByText('Farid Haddad was removed from the group.').waitFor()
+  await alice.getByText('Farid H. was removed from the group.').waitFor()
   await faridEarly.reload()
   await faridEarly.getByRole('button', { name: 'Join group' }).waitFor()
   await faridEarly.context().close()
@@ -120,6 +127,10 @@ try {
     const matches = {}
     for (const name of people) matches[name] = await unwrap(pages[name])
     checkLoop(matches, people)
+    if (round === 0) {
+      const text = await pages['Bob Chen'].locator('body').innerText()
+      for (const last of ['Martin', 'Gómez', 'Okafor', 'Schmidt']) assert.ok(!text.includes(last), `Bob's page shows "${last}"`)
+    }
     if (previous) assert.notDeepEqual(matches, previous, 'redraw changed the matches')
     console.log(`round ${round}:`, Object.entries(matches).map(([g, r]) => `${g.split(' ')[0]}→${r.split(' ')[0]}`).join(', '))
     previous = matches
@@ -134,7 +145,7 @@ try {
       await alice.screenshot({ path: `${shots}/redraw-dialog.png` })
     }
     await dialog.getByRole('button', { name: 'Cancel' }).click()
-    assert.equal(await unwrap(alice), matches['Alice Martin'], 'cancel keeps the match')
+    assert.equal(await unwrap(alice), short(matches['Alice Martin']), 'cancel keeps the match')
     await alice.getByRole('button', { name: /redraw names/i }).click()
     await alice.getByRole('dialog', { name: 'Redraw names?' }).getByRole('button', { name: 'Redraw' }).click()
     await alice.getByText('Names redrawn! Everyone has a new match.').waitFor()
