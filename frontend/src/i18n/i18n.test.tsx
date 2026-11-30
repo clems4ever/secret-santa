@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
@@ -112,7 +112,7 @@ describe('language in the app', () => {
     renderApp(api)
     expect(await screen.findByText('Les échanges de cadeaux, version féerique')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /continuer avec google/i })).toBeInTheDocument()
-    expect(document.documentElement.lang).toBe('fr')
+    await waitFor(() => expect(document.documentElement.lang).toBe('fr'))
   })
 
   it('falls back to English when the config cannot be loaded', async () => {
@@ -132,7 +132,7 @@ describe('language in the app', () => {
     expect(await screen.findByText('Gift exchanges, made merry')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /français/i })).toBeInTheDocument()
     expect(localStorage.getItem('santa.language')).toBe('en')
-    expect(document.documentElement.lang).toBe('en')
+    await waitFor(() => expect(document.documentElement.lang).toBe('en'))
     unmount()
 
     // The saved choice wins over the server default on the next visit.

@@ -22,7 +22,13 @@ export function ProjectFormModal({ opened, onClose, onSaved, project }: Props) {
   // The modal unmounts its content when closed, so the form starts from the
   // project's current details every time it opens.
   return (
-    <Modal opened={opened} onClose={onClose} title={project ? t.create.editTitle : t.create.title} size="md">
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={project ? t.create.editTitle : t.create.title}
+      size="md"
+      closeButtonProps={{ 'aria-label': t.common.close }}
+    >
       <ProjectForm project={project} onClose={onClose} onSaved={onSaved} />
     </Modal>
   )

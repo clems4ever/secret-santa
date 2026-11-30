@@ -1,4 +1,4 @@
-import type { Project, ProjectDetails, User } from './types'
+import type { Match, Project, ProjectDetails, User } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -29,6 +29,8 @@ export interface Api {
   leave(id: string): Promise<Project>
   draw(id: string): Promise<Project>
   redraw(id: string): Promise<Project>
+  /** The whole draw; organizer only. */
+  matches(id: string): Promise<Match[]>
   removeMember(id: string, memberId: string): Promise<Project>
   deleteProject(id: string): Promise<void>
 }
@@ -72,6 +74,7 @@ export class HttpApi implements Api {
   leave = (id: string) => this.request<Project>('POST', `/api/projects/${encodeURIComponent(id)}/leave`)
   draw = (id: string) => this.request<Project>('POST', `/api/projects/${encodeURIComponent(id)}/draw`)
   redraw = (id: string) => this.request<Project>('POST', `/api/projects/${encodeURIComponent(id)}/redraw`)
+  matches = (id: string) => this.request<Match[]>('GET', `/api/projects/${encodeURIComponent(id)}/matches`)
   removeMember = (id: string, memberId: string) =>
     this.request<Project>('DELETE', `/api/projects/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}`)
   deleteProject = (id: string) => this.request<void>('DELETE', `/api/projects/${encodeURIComponent(id)}`)

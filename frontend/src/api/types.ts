@@ -26,6 +26,12 @@ export interface Project {
   giftee: Person | null
 }
 
+/** One line of the organizer's table: giver gives a gift to receiver. */
+export interface Match {
+  giver: Person
+  receiver: Person
+}
+
 export interface ProjectDetails {
   title: string
   description: string

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -359,6 +360,43 @@ func ValidateAssignments(members []User, assignments map[string]string) error {
 		received[receiver] = true
 	}
 	return nil
+}
+
+// Match is one line of the draw: Giver gives a gift to Receiver.
+type Match struct {
+	Giver    User
+	Receiver User
+}
+
+// Matches returns the whole draw, sorted by giver name. Only the organizer
+// may see it (e.g. to sort out problems on the day of the exchange).
+func (s *Service) Matches(ctx context.Context, id, actorID string) ([]Match, error) {
+	p, err := s.store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if p.OwnerID != actorID {
+		return nil, ErrForbidden
+	}
+	if !p.Drawn() {
+		return nil, ErrNotDrawn
+	}
+	matches := make([]Match, 0, len(p.Members))
+	for _, giver := range p.Members {
+		receiver, ok := p.Member(p.Assignments[giver.ID])
+		if !ok {
+			return nil, fmt.Errorf("%w: %s has no receiver", ErrInvalidDraw, giver.ID)
+		}
+		matches = append(matches, Match{Giver: giver, Receiver: receiver})
+	}
+	sort.SliceStable(matches, func(i, j int) bool {
+		a, b := matches[i].Giver, matches[j].Giver
+		if a.Name != b.Name {
+			return a.Name < b.Name
+		}
+		return a.ID < b.ID
+	})
+	return matches, nil
 }
 
 // Delete removes a project; only its organizer may do so.

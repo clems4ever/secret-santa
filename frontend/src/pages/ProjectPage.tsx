@@ -1,6 +1,6 @@
 import { ActionIcon, Anchor, Badge, Button, Card, Grid, Group, Menu, Skeleton, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconArrowLeft, IconCalendarEvent, IconDots, IconPencil, IconDoorExit, IconHourglass, IconLock, IconArrowsShuffle, IconRefresh, IconTrash, IconUserPlus } from '@tabler/icons-react'
+import { IconArrowLeft, IconCalendarEvent, IconListDetails, IconDots, IconPencil, IconDoorExit, IconHourglass, IconLock, IconArrowsShuffle, IconRefresh, IconTrash, IconUserPlus } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
@@ -8,6 +8,7 @@ import { useApi, useSession } from '../api/context'
 import { MIN_MEMBERS_TO_DRAW, type Person, type Project } from '../api/types'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { GifteeReveal } from '../components/GifteeReveal'
+import { MatchesModal } from '../components/MatchesModal'
 import { MembersCard } from '../components/MembersCard'
 import { ProjectFormModal } from '../components/ProjectFormModal'
 import { ShareCard } from '../components/ShareCard'
@@ -46,6 +47,7 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
   const { t, formatDate, formatDay, formatRelativeDay, errorMessage } = useI18n()
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState<Person | null>(null)
+  const [showMatches, setShowMatches] = useState(false)
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -120,7 +122,16 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
         <Stack gap="sm">
           <GifteeReveal key={`${project.giftee.id}@${project.drawnAt}`} giftee={project.giftee} />
           {project.isOwner && (
-            <Group justify="center">
+            <Group justify="center" gap="xs">
+              <Button
+                variant="subtle"
+                color="gray"
+                size="sm"
+                leftSection={<IconListDetails size={16} />}
+                onClick={() => setShowMatches(true)}
+              >
+                {t.project.viewMatches}
+              </Button>
               <Button
                 variant="subtle"
                 color="gray"
@@ -239,6 +250,11 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
                 </Menu.Item>
               )}
               {project.isOwner && drawn && (
+                <Menu.Item leftSection={<IconListDetails size={16} />} onClick={() => setShowMatches(true)}>
+                  {t.project.viewMatches}
+                </Menu.Item>
+              )}
+              {project.isOwner && drawn && (
                 <Menu.Item leftSection={<IconRefresh size={16} />} onClick={() => setConfirm('redraw')}>
                   {t.project.redraw}
                 </Menu.Item>
@@ -298,6 +314,9 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
         </Card>
       )}
 
+      {project.isOwner && drawn && (
+        <MatchesModal opened={showMatches} onClose={() => setShowMatches(false)} projectId={project.id} />
+      )}
       {project.isOwner && (
         <ProjectFormModal
           opened={editing}

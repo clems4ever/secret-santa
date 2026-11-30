@@ -15,7 +15,7 @@ interface Props {
 export function ConfirmModal({ opened, title, message, confirmLabel, color, loading, onConfirm, onClose }: Props) {
   const { t } = useI18n()
   return (
-    <Modal opened={opened} onClose={onClose} title={title} size="sm">
+    <Modal opened={opened} onClose={onClose} title={title} size="sm" closeButtonProps={{ 'aria-label': t.common.close }}>
       <Text size="sm" c="dimmed">
         {message}
       </Text>

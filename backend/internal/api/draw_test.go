@@ -197,3 +197,54 @@ func TestEachMemberGivesOneGiftAndIsGiftedOnce(t *testing.T) {
 		call(t, h, "u0", "POST", "/api/projects/p1/redraw", "", nil)
 	}
 }
+
+func TestOrganizerMatchesTable(t *testing.T) {
+	h, auth := bigGroup(t, 6)
+	if code := call(t, h, "u0", "GET", "/api/projects/p1/matches", "", nil); code != http.StatusConflict {
+		t.Fatalf("before the draw = %d", code)
+	}
+	call(t, h, "u0", "POST", "/api/projects/p1/draw", "", nil)
+	for round := range 3 {
+		var table []MatchView
+		if code := call(t, h, "u0", "GET", "/api/projects/p1/matches", "", &table); code != http.StatusOK {
+			t.Fatalf("organizer = %d", code)
+		}
+		if len(table) != len(auth) {
+			t.Fatalf("round %d: %d rows for %d members", round, len(table), len(auth))
+		}
+		// The table must agree with what each member sees as their own match.
+		own := matches(t, h, auth)
+		gifted := map[string]int{}
+		for _, row := range table {
+			if own[row.Giver.ID] != row.Receiver.ID {
+				t.Fatalf("round %d: table says %s gifts %s, member sees %s", round, row.Giver.ID, row.Receiver.ID, own[row.Giver.ID])
+			}
+			if row.Giver.Name != santa.PublicName("Name "+row.Giver.ID) {
+				t.Fatalf("names must be first name + initial: %+v", row.Giver)
+			}
+			gifted[row.Receiver.ID]++
+		}
+		for id := range auth {
+			if gifted[id] != 1 {
+				t.Fatalf("round %d: %s gifted %d times in the table", round, id, gifted[id])
+			}
+		}
+		call(t, h, "u0", "POST", "/api/projects/p1/redraw", "", nil)
+	}
+	var body map[string]string
+	if code := call(t, h, "u1", "GET", "/api/projects/p1/matches", "", &body); code != http.StatusForbidden || body["code"] != "forbidden" {
+		t.Fatalf("member = %d %v", code, body)
+	}
+	if code := call(t, h, "", "GET", "/api/projects/p1/matches", "", nil); code != http.StatusUnauthorized {
+		t.Fatalf("anonymous = %d", code)
+	}
+	if code := call(t, h, "u0", "GET", "/api/projects/zz/matches", "", nil); code != http.StatusNotFound {
+		t.Fatalf("missing = %d", code)
+	}
+}
+
+func TestMatchesStoreFailure(t *testing.T) {
+	if code := call(t, newServer(brokenStore{}), "a", "GET", "/api/projects/x/matches", "", nil); code != http.StatusInternalServerError {
+		t.Fatalf("code = %d", code)
+	}
+}

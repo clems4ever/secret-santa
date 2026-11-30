@@ -40,6 +40,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects/{id}/leave", a.authed(a.leave))
 	mux.HandleFunc("POST /api/projects/{id}/draw", a.authed(a.draw))
 	mux.HandleFunc("POST /api/projects/{id}/redraw", a.authed(a.redraw))
+	mux.HandleFunc("GET /api/projects/{id}/matches", a.authed(a.matches))
 	mux.HandleFunc("DELETE /api/projects/{id}/members/{member}", a.authed(a.removeMember))
 }
 
@@ -195,6 +196,25 @@ func (a *API) draw(w http.ResponseWriter, r *http.Request, u santa.User) {
 func (a *API) redraw(w http.ResponseWriter, r *http.Request, u santa.User) {
 	p, err := a.svc.Redraw(r.Context(), r.PathValue("id"), u.ID)
 	a.respond(w, p, u, err, http.StatusOK)
+}
+
+// MatchView is one line of the organizer's table of the draw.
+type MatchView struct {
+	Giver    Person `json:"giver"`
+	Receiver Person `json:"receiver"`
+}
+
+func (a *API) matches(w http.ResponseWriter, r *http.Request, u santa.User) {
+	ms, err := a.svc.Matches(r.Context(), r.PathValue("id"), u.ID)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	out := make([]MatchView, 0, len(ms))
+	for i := range ms {
+		out = append(out, MatchView{Giver: person(ms[i].Giver), Receiver: person(ms[i].Receiver)})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) removeMember(w http.ResponseWriter, r *http.Request, u santa.User) {

@@ -21,6 +21,7 @@ Everyone signs in with Google and unwraps who they're gifting.
 - Groups with a title, an optional date and a description
 - Invite by link; the organizer can remove people before the draw
 - Fair draw: one random loop, nobody draws themselves; redraw if needed
+- The organizer can see the full table of who gives to whom, e.g. to sort things out on the day
 - English and French
 
 ## Run it

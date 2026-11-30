@@ -137,6 +137,23 @@ try {
     const matches = {}
     for (const name of people) matches[name] = await unwrap(pages[name])
     checkLoop(matches, people)
+
+    // The organizer's table must agree with what every member saw.
+    await alice.getByRole('button', { name: /view all matches/i }).click()
+    const table = alice.getByRole('table', { name: 'All matches' })
+    await table.waitFor()
+    if (round === 0 && shots) {
+      await alice.waitForTimeout(400)
+      await alice.screenshot({ path: `${shots}/matches-table.png` })
+    }
+    const rows = await table.locator('tbody tr').evaluateAll((trs) =>
+      trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.innerText.trim().split('\n').pop())),
+    )
+    const fromTable = Object.fromEntries(rows.map(([giver, , receiver]) => [giver, receiver]))
+    const expected = Object.fromEntries(Object.entries(matches).map(([g, r]) => [short(g), short(r)]))
+    assert.deepEqual(fromTable, expected, 'organizer table matches what each member sees')
+    await alice.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    await alice.getByRole('dialog').waitFor({ state: 'detached' })
     if (round === 0) {
       const text = await pages['Bob Chen'].locator('body').innerText()
       for (const last of ['Martin', 'Gómez', 'Okafor', 'Schmidt']) assert.ok(!text.includes(last), `Bob's page shows "${last}"`)

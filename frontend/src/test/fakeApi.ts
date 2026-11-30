@@ -1,5 +1,5 @@
 import { ApiError, type Api } from '../api/client'
-import { MIN_MEMBERS_TO_DRAW, type ProjectDetails, type Person, type Project, type User } from '../api/types'
+import { MIN_MEMBERS_TO_DRAW, type Match, type ProjectDetails, type Person, type Project, type User } from '../api/types'
 
 interface Stored {
   id: string
@@ -159,6 +159,17 @@ export class FakeApi implements Api {
       if (!p.drawnAt) throw new ApiError(409, 'names have not been drawn yet')
       this.assign(p, p.members.length - 1) // reverse direction: always different for 3+
       return this.view(p, u.id)
+    })
+  }
+  matches(id: string) {
+    return this.guard((u): Match[] => {
+      const p = this.find(id)
+      if (p.ownerId !== u.id) throw new ApiError(403, 'only the organizer can do that', 'forbidden')
+      if (!p.assignments) throw new ApiError(409, 'names have not been drawn yet', 'not_drawn')
+      const byId = new Map(p.members.map((m) => [m.id, m]))
+      return p.members
+        .map((m) => ({ giver: asPublic(m), receiver: asPublic(byId.get(p.assignments![m.id]!)!) }))
+        .toSorted((a, b) => a.giver.name.localeCompare(b.giver.name))
     })
   }
   removeMember(id: string, memberId: string) {

@@ -650,3 +650,58 @@ func TestOneGiftEachCheckCatchesBrokenDraws(t *testing.T) {
 		t.Errorf("check rejected a valid draw: %v", err)
 	}
 }
+
+func TestOrganizerSeesTheWholeDraw(t *testing.T) {
+	svc := service(rand.Shuffle)
+	members := []santa.User{{ID: "o", Name: "Olga"}, {ID: "b", Name: "Bea"}, {ID: "c", Name: "Cyd"}, {ID: "a", Name: "Abe"}, {ID: "x", Name: "Abe"}}
+	p := group(t, svc, members)
+	if _, err := svc.Matches(ctx, p.ID, "o"); !errors.Is(err, santa.ErrNotDrawn) {
+		t.Fatalf("before the draw: %v", err)
+	}
+	for round := range 5 {
+		if round == 0 {
+			p = must(svc.Draw(ctx, p.ID, "o"))
+		} else {
+			p = must(svc.Redraw(ctx, p.ID, "o"))
+		}
+		// Asking several times always gives the current draw.
+		for range 3 {
+			ms, err := svc.Matches(ctx, p.ID, "o")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]string{}
+			names := []string{}
+			for _, m := range ms {
+				got[m.Giver.ID] = m.Receiver.ID
+				names = append(names, m.Giver.Name+"/"+m.Giver.ID)
+			}
+			if fmt.Sprint(got) != fmt.Sprint(p.Assignments) {
+				t.Fatalf("round %d: matches %v, draw %v", round, got, p.Assignments)
+			}
+			assertOneGiftEach(t, "matches", members, got)
+			if strings.Join(names, ",") != "Abe/a,Abe/x,Bea/b,Cyd/c,Olga/o" {
+				t.Fatalf("not sorted by giver name: %v", names)
+			}
+		}
+	}
+	for _, other := range []string{"b", "stranger"} {
+		if _, err := svc.Matches(ctx, p.ID, other); !errors.Is(err, santa.ErrForbidden) {
+			t.Fatalf("%s: %v", other, err)
+		}
+	}
+	if _, err := svc.Matches(ctx, "missing", "o"); !errors.Is(err, santa.ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+}
+
+func TestMatchesRejectsCorruptDraw(t *testing.T) {
+	// Only reachable with corrupt data: a giver whose receiver isn't a member.
+	st := store.NewMemory()
+	now := time.Now()
+	check(st.Create(ctx, &santa.Project{ID: "x", OwnerID: "u00", Members: users(1),
+		Assignments: map[string]string{"u00": "gone"}, DrawnAt: &now}))
+	if _, err := santa.NewService(st, nil, time.Now, noShuffle).Matches(ctx, "x", "u00"); !errors.Is(err, santa.ErrInvalidDraw) {
+		t.Fatalf("err = %v", err)
+	}
+}

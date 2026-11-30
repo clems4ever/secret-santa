@@ -2,6 +2,7 @@
 const en = {
   common: {
     cancel: 'Cancel',
+    close: 'Close',
     loading: 'Loading',
     somethingWrong: 'Something went wrong',
     language: 'Language',
@@ -79,6 +80,7 @@ const en = {
     memberWaitingTitle: "You're in!",
     memberWaitingText: (owner: string) => `Waiting for ${owner} to draw names. Come back here to see who you gift.`,
     redraw: 'Redraw names',
+    viewMatches: 'View all matches',
     options: 'Group options',
     delete: 'Delete group',
     deleteText: 'Removes the group and all matches for everyone.',
@@ -122,6 +124,12 @@ const en = {
     remove: 'Remove',
     removeMember: (name: string) => `Remove ${name}`,
   },
+  matches: {
+    title: 'All matches',
+    intro: 'Who gives a gift to whom, for checking on the day. This includes who gifts you.',
+    giver: 'Gives a gift',
+    receiver: 'To',
+  },
   reveal: {
     label: 'Your Secret Santa match',
     drawn: 'Names have been drawn!',
@@ -149,6 +157,7 @@ export type Messages = typeof en
 const fr: Messages = {
   common: {
     cancel: 'Annuler',
+    close: 'Fermer',
     loading: 'Chargement',
     somethingWrong: 'Une erreur est survenue',
     language: 'Langue',
@@ -228,6 +237,7 @@ const fr: Messages = {
     memberWaitingText: (owner: string) =>
       `En attente du tirage par ${owner}. Revenez ici pour découvrir à qui vous offrez un cadeau.`,
     redraw: 'Refaire le tirage',
+    viewMatches: 'Voir tout le tirage',
     options: 'Options du groupe',
     delete: 'Supprimer le groupe',
     deleteText: 'Supprime le groupe et tous les tirages pour tout le monde.',
@@ -271,6 +281,12 @@ const fr: Messages = {
     organizer: 'Organisateur',
     remove: 'Retirer',
     removeMember: (name: string) => `Retirer ${name}`,
+  },
+  matches: {
+    title: 'Tout le tirage',
+    intro: "Qui offre un cadeau à qui, pour vérifier le jour J. Cela inclut la personne qui vous offre un cadeau.",
+    giver: 'Offre un cadeau',
+    receiver: 'À',
   },
   reveal: {
     label: 'Votre Secret Santa',

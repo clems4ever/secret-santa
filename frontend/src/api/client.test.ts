@@ -27,6 +27,7 @@ describe('HttpApi', () => {
     ['leave', ['p'], 'POST', '/api/projects/p/leave'],
     ['draw', ['p'], 'POST', '/api/projects/p/draw'],
     ['redraw', ['p'], 'POST', '/api/projects/p/redraw'],
+    ['matches', ['p'], 'GET', '/api/projects/p/matches'],
     ['removeMember', ['p', 'm'], 'DELETE', '/api/projects/p/members/m'],
     ['deleteProject', ['p'], 'DELETE', '/api/projects/p'],
     ['logout', [], 'POST', '/auth/logout'],
