@@ -1,13 +1,13 @@
-import { ActionIcon, Badge, Card, Group, Stack, Text, Tooltip } from '@mantine/core'
-import { IconX } from '@tabler/icons-react'
-import type { Project } from '../api/types'
+import { Badge, Button, Card, Group, Stack, Text } from '@mantine/core'
+import { IconUserMinus } from '@tabler/icons-react'
+import type { Person, Project } from '../api/types'
 import { useI18n } from '../i18n/I18nProvider'
 import { PersonAvatar } from './PersonAvatar'
 
 interface Props {
   project: Project
   currentUserId: string
-  onRemove: (memberId: string) => void
+  onRemove: (member: Person) => void
 }
 
 export function MembersCard({ project, currentUserId, onRemove }: Props) {
@@ -42,11 +42,16 @@ export function MembersCard({ project, currentUserId, onRemove }: Props) {
               </Badge>
             ) : (
               canRemove && (
-                <Tooltip label={t.members.remove}>
-                  <ActionIcon variant="subtle" color="gray" onClick={() => onRemove(m.id)} aria-label={t.members.removeMember(m.name)}>
-                    <IconX size={16} />
-                  </ActionIcon>
-                </Tooltip>
+                <Button
+                  variant="subtle"
+                  color="red"
+                  size="compact-sm"
+                  leftSection={<IconUserMinus size={15} />}
+                  onClick={() => onRemove(m)}
+                  aria-label={t.members.removeMember(m.name)}
+                >
+                  {t.members.remove}
+                </Button>
               )
             )}
           </Group>

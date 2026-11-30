@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import { ApiContext, SessionContext } from '../api/context'
 import { alice, bob, carla, FakeApi } from '../test/fakeApi'
 import { renderApp, renderRoute } from '../test/render'
@@ -53,25 +54,51 @@ describe('ProjectPage as organizer', () => {
     expect(screen.queryByTestId('giftee-name')).not.toBeInTheDocument()
   })
 
-  it('removes members', async () => {
+  it('removes a member after confirmation', async () => {
     const api = new FakeApi(alice)
     const id = api.seed(alice, 'Party', [bob, carla])
     renderApp(api, `/p/${id}`)
+    expect(screen.queryByRole('button', { name: 'Remove Alice Martin' })).not.toBeInTheDocument()
+
+    // Cancelling keeps them.
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Bob Chen' }))
-    await waitFor(() => expect(screen.queryByText('Bob Chen')).not.toBeInTheDocument())
-    expect(api.projects.get(id)!.members).toHaveLength(2)
+    let d = await screen.findByRole('dialog', { name: 'Remove Bob Chen?' })
+    expect(within(d).getByText(/won't be part of the draw/)).toBeInTheDocument()
+    await userEvent.click(within(d).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(api.projects.get(id)!.members).toHaveLength(3)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Bob Chen' }))
+    d = await screen.findByRole('dialog', { name: 'Remove Bob Chen?' })
+    await userEvent.click(within(d).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Bob Chen was removed from the group.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Remove Bob Chen' })).not.toBeInTheDocument()
+    expect(api.projects.get(id)!.members.map((m) => m.id)).toEqual(['a', 'c'])
+    // Down to 2 members: the draw waits for one more person.
+    expect(screen.getByText('Invite at least 1 more person to draw names.')).toBeInTheDocument()
   })
 
-  it('shows an error notification when an action fails', async () => {
+  it('shows an error and keeps the member when removal fails', async () => {
     const api = new FakeApi(alice)
     const id = api.seed(alice, 'Party', [bob, carla])
     renderApp(api, `/p/${id}`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove Bob Chen' }))
-    await waitFor(() => expect(screen.queryByText('Bob Chen')).not.toBeInTheDocument())
-    api.failNext = new Error('only the organizer can do that')
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Carla Gómez' }))
-    expect(await screen.findByText('only the organizer can do that')).toBeInTheDocument()
-    expect(screen.getByText('Carla Gómez')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Carla Gómez' }))
+    api.failNext = new ApiError(403, 'only the organizer can do that', 'forbidden')
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Only the organizer can do that.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Remove Carla Gómez' })).toBeInTheDocument()
+    expect(api.projects.get(id)!.members).toHaveLength(3)
+  })
+
+  it('cannot remove members after the draw', async () => {
+    const api = new FakeApi(alice)
+    const id = api.seed(alice, 'Party', [bob, carla])
+    await api.draw(id)
+    renderApp(api, `/p/${id}`)
+    await screen.findByText('Names have been drawn!')
+    expect(screen.queryByRole('button', { name: /^remove/i })).not.toBeInTheDocument()
   })
 
   it('deletes the group from the group menu', async () => {
@@ -250,6 +277,25 @@ describe('ProjectPage live updates and sharing', () => {
     await user.click(screen.getByRole('button', { name: 'Copy link' }))
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
     await expect(navigator.clipboard.readText()).resolves.toBe(`${window.location.origin}/p/${id}`)
+  })
+})
+
+describe('Removed member', () => {
+  it('sees the invitation again on their open page', async () => {
+    const api = new FakeApi(bob)
+    const id = api.seed(alice, 'Party', [bob, carla])
+    renderRoute(
+      <ApiContext.Provider value={api}>
+        <SessionContext.Provider value={{ user: bob, signOut: () => {} }}>
+          <ProjectPage pollMs={20} />
+        </SessionContext.Provider>
+      </ApiContext.Provider>,
+      `/p/${id}`,
+      '/p/:id',
+    )
+    await screen.findByText(/Waiting for Alice/)
+    api.projects.get(id)!.members = api.projects.get(id)!.members.filter((m) => m.id !== 'b')
+    expect(await screen.findByText('Alice Martin invited you')).toBeInTheDocument()
   })
 })
 

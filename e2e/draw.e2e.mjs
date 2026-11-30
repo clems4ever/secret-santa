@@ -91,6 +91,24 @@ try {
     pages[name] = page
   }
 
+  // Farid joins too, then the organizer drops him before the draw.
+  const faridEarly = await signIn('Farid Haddad')
+  await faridEarly.goto(link)
+  await faridEarly.getByRole('button', { name: 'Join group' }).click()
+  await faridEarly.getByText("You're in!", { exact: true }).waitFor()
+  await alice.reload()
+  await alice.getByRole('button', { name: 'Remove Farid Haddad' }).click()
+  const removeDialog = alice.getByRole('dialog', { name: 'Remove Farid Haddad?' })
+  if (shots) {
+    await alice.waitForTimeout(400)
+    await alice.screenshot({ path: `${shots}/remove-dialog.png` })
+  }
+  await removeDialog.getByRole('button', { name: 'Remove' }).click()
+  await alice.getByText('Farid Haddad was removed from the group.').waitFor()
+  await faridEarly.reload()
+  await faridEarly.getByRole('button', { name: 'Join group' }).waitFor()
+  await faridEarly.context().close()
+
   // Draw with confirmation.
   await alice.reload()
   await alice.getByRole('button', { name: /draw names/i }).click()

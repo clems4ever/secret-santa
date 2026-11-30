@@ -101,6 +101,10 @@ const en = {
     confirmLeaveTitle: 'Leave group?',
     confirmLeaveText: 'You can rejoin with the invite link until names are drawn.',
     confirmLeave: 'Leave',
+    confirmRemoveTitle: (name: string) => `Remove ${name}?`,
+    confirmRemoveText: "They won't be part of the draw. They can still rejoin with the invite link until names are drawn.",
+    confirmRemove: 'Remove',
+    removed: (name: string) => `${name} was removed from the group.`,
   },
   share: {
     title: 'Invite people',
@@ -246,6 +250,11 @@ const fr: Messages = {
     confirmLeaveTitle: 'Quitter le groupe ?',
     confirmLeaveText: "Vous pourrez revenir avec le lien d'invitation tant que le tirage n'a pas eu lieu.",
     confirmLeave: 'Quitter',
+    confirmRemoveTitle: (name: string) => `Retirer ${name}\u202f?`,
+    confirmRemoveText:
+      "Cette personne ne participera pas au tirage. Elle pourra encore revenir avec le lien d'invitation tant que le tirage n'a pas eu lieu.",
+    confirmRemove: 'Retirer',
+    removed: (name: string) => `${name} ne fait plus partie du groupe.`,
   },
   share: {
     title: 'Inviter des personnes',

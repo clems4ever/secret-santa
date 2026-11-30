@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useApi, useSession } from '../api/context'
-import { MIN_MEMBERS_TO_DRAW, type Project } from '../api/types'
+import { MIN_MEMBERS_TO_DRAW, type Person, type Project } from '../api/types'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { GifteeReveal } from '../components/GifteeReveal'
 import { MembersCard } from '../components/MembersCard'
@@ -44,6 +44,7 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
   const navigate = useNavigate()
   const { t, formatDate, formatDay, formatRelativeDay, errorMessage } = useI18n()
   const [editing, setEditing] = useState(false)
+  const [removing, setRemoving] = useState<Person | null>(null)
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -266,7 +267,7 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
             <MembersCard
               project={project}
               currentUserId={user.id}
-              onRemove={(memberId) => run(() => api.removeMember(id, memberId))}
+              onRemove={setRemoving}
             />
           </Stack>
         </Grid.Col>
@@ -305,6 +306,19 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
           }}
         />
       )}
+      <ConfirmModal
+        opened={removing !== null}
+        title={t.project.confirmRemoveTitle(removing?.name ?? '')}
+        message={t.project.confirmRemoveText}
+        confirmLabel={t.project.confirmRemove}
+        color="red"
+        loading={busy}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          const member = removing!
+          run(() => api.removeMember(id, member.id), t.project.removed(member.name)).then(() => setRemoving(null))
+        }}
+      />
       <ConfirmModal
         opened={confirm === 'draw'}
         title={t.project.confirmDrawTitle}
