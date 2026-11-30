@@ -1,0 +1,43 @@
+.page {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(800px 400px at 50% 0, rgba(233, 196, 106, 0.18), transparent 70%),
+    radial-gradient(700px 500px at 100% 100%, rgba(201, 42, 62, 0.35), transparent 70%),
+    linear-gradient(165deg, #0d3324 0%, #0b2b1f 55%, #2a0d16 100%);
+}
+
+.card {
+  position: relative;
+  background: #fffdf9;
+  border: 1px solid rgba(233, 196, 106, 0.5);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  background: repeating-linear-gradient(-45deg, #e03150 0 10px, #fff 10px 20px);
+}
+
+.title {
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.3px;
+  color: var(--mantine-color-berry-8);
+}
+
+.google {
+  height: 50px;
+  font-weight: 600;
+}
+
+.language {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 2;
+}

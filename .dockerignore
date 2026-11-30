@@ -1,0 +1,11 @@
+**/node_modules
+frontend/dist
+frontend/coverage
+backend/coverage.out
+bin
+e2e
+.git
+.github
+*.md
+docker-compose*.yml
+.env*

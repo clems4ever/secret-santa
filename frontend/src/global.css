@@ -1,0 +1,20 @@
+:root {
+  --santa-pine-dark: #0b2b1f;
+  --santa-pine: #12402e;
+  --santa-snowflake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23c92a3e' stroke-opacity='0.05' stroke-width='1.4' stroke-linecap='round'%3E%3Cg transform='translate(30 34)'%3E%3Cpath d='M0-10V10M-8.7-5 8.7 5M-8.7 5 8.7-5M0-10l-3-3M0-10l3-3M0 10l-3 3M0 10l3 3'/%3E%3C/g%3E%3Cg transform='translate(92 88) scale(.7)'%3E%3Cpath d='M0-10V10M-8.7-5 8.7 5M-8.7 5 8.7-5M0-10l-3-3M0-10l3-3M0 10l-3 3M0 10l3 3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 100% -10%, rgba(224, 49, 80, 0.1), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(34, 178, 107, 0.09), transparent 60%),
+    var(--santa-snowflake),
+    #fbf8f4;
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}

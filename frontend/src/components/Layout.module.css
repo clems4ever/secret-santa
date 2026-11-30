@@ -1,0 +1,25 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: calc(64px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  background:
+    radial-gradient(600px 120px at 85% 0, rgba(233, 196, 106, 0.16), transparent 70%),
+    linear-gradient(180deg, var(--santa-pine), var(--santa-pine-dark));
+  box-shadow: 0 6px 24px -10px rgba(11, 43, 31, 0.55);
+}
+
+.user {
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  transition: background 120ms ease;
+}
+
+.user:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.avatar {
+  box-shadow: 0 0 0 2px rgba(233, 196, 106, 0.8);
+}

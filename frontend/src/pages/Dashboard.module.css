@@ -1,0 +1,38 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-xl);
+  background:
+    radial-gradient(500px 220px at 90% 0, rgba(233, 196, 106, 0.25), transparent 70%),
+    linear-gradient(135deg, #b3203a 0%, #86152c 60%, #5a0d1d 100%);
+  box-shadow: 0 24px 50px -24px rgba(134, 21, 44, 0.7);
+  min-height: 170px;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.95);
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: repeating-linear-gradient(-45deg, var(--mantine-color-berry-6) 0 8px, #fff 8px 16px);
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px -14px rgba(134, 21, 44, 0.45);
+  border-color: var(--mantine-color-gold-4);
+}
+
+.empty {
+  background: rgba(255, 255, 255, 0.92);
+  border-style: dashed;
+}

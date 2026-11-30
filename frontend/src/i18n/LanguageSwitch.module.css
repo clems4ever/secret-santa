@@ -1,0 +1,12 @@
+.dark {
+  background: rgba(255, 255, 255, 0.12);
+  --sc-color: rgba(255, 255, 255, 0.95);
+}
+
+.dark :global(.mantine-SegmentedControl-label) {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.dark :global(.mantine-SegmentedControl-label[data-active]) {
+  color: var(--mantine-color-dark-7);
+}

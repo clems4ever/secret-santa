@@ -1,0 +1,157 @@
+import { ApiError, type Api } from '../api/client'
+import { MIN_MEMBERS_TO_DRAW, type NewProject, type Person, type Project, type User } from '../api/types'
+
+interface Stored {
+  id: string
+  title: string
+  description: string
+  ownerId: string
+  members: Person[]
+  assignments: Record<string, string> | null
+  createdAt: string
+  drawnAt: string | null
+}
+
+export const alice: User = { id: 'a', name: 'Alice Martin', email: 'alice@example.com' }
+export const bob: User = { id: 'b', name: 'Bob Chen', email: 'bob@example.com' }
+export const carla: User = { id: 'c', name: 'Carla Gómez', email: 'carla@example.com', picture: 'https://img/c.png' }
+
+/** In-memory double of the backend, following the same rules. */
+export class FakeApi implements Api {
+  user: User | null
+  defaultLanguage = 'en'
+  projects = new Map<string, Stored>()
+  failNext: Error | null = null
+  private seq = 0
+
+  constructor(user: User | null = alice) {
+    this.user = user
+  }
+
+  private async guard<T>(fn: (u: User) => T): Promise<T> {
+    if (this.failNext) {
+      const e = this.failNext
+      this.failNext = null
+      throw e
+    }
+    if (!this.user) throw new ApiError(401, 'please sign in')
+    return fn(this.user)
+  }
+
+  private find(id: string): Stored {
+    const p = this.projects.get(id)
+    if (!p) throw new ApiError(404, 'project not found')
+    return p
+  }
+
+  view(p: Stored, viewer: string): Project {
+    const owner = p.members.find((m) => m.id === p.ownerId)!
+    const gifteeId = p.assignments?.[viewer]
+    return {
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      createdAt: p.createdAt,
+      drawnAt: p.drawnAt,
+      owner,
+      members: [...p.members],
+      isOwner: p.ownerId === viewer,
+      isMember: p.members.some((m) => m.id === viewer),
+      giftee: p.members.find((m) => m.id === gifteeId) ?? null,
+    }
+  }
+
+  seed(owner: User, title: string, others: User[] = [], description = ''): string {
+    const id = `p${++this.seq}`
+    this.projects.set(id, {
+      id,
+      title,
+      description,
+      ownerId: owner.id,
+      members: [owner, ...others].map(({ id, name, picture }) => ({ id, name, picture })),
+      assignments: null,
+      createdAt: new Date(2026, 11, this.seq).toISOString(),
+      drawnAt: null,
+    })
+    return id
+  }
+
+  async config() {
+    return { defaultLanguage: this.defaultLanguage }
+  }
+  async me() {
+    if (this.failNext) return this.guard(() => null)
+    return this.user
+  }
+  async logout() {
+    this.user = null
+  }
+  loginUrl(next: string) {
+    return `/auth/login?next=${encodeURIComponent(next)}`
+  }
+  listProjects() {
+    return this.guard((u) =>
+      [...this.projects.values()].filter((p) => p.members.some((m) => m.id === u.id)).map((p) => this.view(p, u.id)),
+    )
+  }
+  createProject(input: NewProject) {
+    return this.guard((u) => this.view(this.find(this.seed(u, input.title, [], input.description)), u.id))
+  }
+  getProject(id: string) {
+    return this.guard((u) => this.view(this.find(id), u.id))
+  }
+  join(id: string) {
+    return this.guard((u) => {
+      const p = this.find(id)
+      if (p.drawnAt) throw new ApiError(409, 'names have already been drawn')
+      if (!p.members.some((m) => m.id === u.id)) p.members.push({ id: u.id, name: u.name, picture: u.picture })
+      return this.view(p, u.id)
+    })
+  }
+  leave(id: string) {
+    return this.guard((u) => {
+      const p = this.find(id)
+      p.members = p.members.filter((m) => m.id !== u.id)
+      return this.view(p, u.id)
+    })
+  }
+  draws = 0
+
+  /** Deterministic draw: each member gifts the one `shift` places later. */
+  private assign(p: Stored, shift: number) {
+    const n = p.members.length
+    p.assignments = {}
+    p.members.forEach((m, i) => (p.assignments![m.id] = p.members[(i + shift) % n].id))
+    p.drawnAt = new Date(Date.UTC(2026, 11, 20, 9, ++this.draws)).toISOString()
+  }
+
+  draw(id: string) {
+    return this.guard((u) => {
+      const p = this.find(id)
+      if (p.members.length < MIN_MEMBERS_TO_DRAW) throw new ApiError(409, 'not enough members')
+      this.assign(p, 1)
+      return this.view(p, u.id)
+    })
+  }
+  redraw(id: string) {
+    return this.guard((u) => {
+      const p = this.find(id)
+      if (!p.drawnAt) throw new ApiError(409, 'names have not been drawn yet')
+      this.assign(p, p.members.length - 1) // reverse direction: always different for 3+
+      return this.view(p, u.id)
+    })
+  }
+  removeMember(id: string, memberId: string) {
+    return this.guard((u) => {
+      const p = this.find(id)
+      p.members = p.members.filter((m) => m.id !== memberId)
+      return this.view(p, u.id)
+    })
+  }
+  deleteProject(id: string) {
+    return this.guard(() => {
+      this.find(id)
+      this.projects.delete(id)
+    })
+  }
+}

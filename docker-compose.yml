@@ -1,0 +1,53 @@
+# Example deployment behind Traefik with automatic HTTPS (Let's Encrypt).
+#
+#   cp .env.example .env   # then fill it in
+#   docker compose up -d
+#
+# Point the DNS record of SANTA_HOST at this machine first, and add
+# https://SANTA_HOST/auth/callback as an authorized redirect URI of your
+# Google OAuth client.
+
+services:
+  traefik:
+    image: traefik:v3.8
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?set ACME_EMAIL in .env}
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+
+  secret-santa:
+    image: ghcr.io/clems4ever/secret-santa:latest
+    build: .
+    restart: unless-stopped
+    # Flags can also be passed here, e.g. ["--default-language", "fr"].
+    command: ["--default-language", "${DEFAULT_LANGUAGE:-en}"]
+    environment:
+      PUBLIC_URL: https://${SANTA_HOST:?set SANTA_HOST in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env (openssl rand -hex 32)}
+    volumes:
+      - santa-data:/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.secret-santa.rule=Host(`${SANTA_HOST}`)
+      - traefik.http.routers.secret-santa.entrypoints=websecure
+      - traefik.http.routers.secret-santa.tls.certresolver=letsencrypt
+      - traefik.http.services.secret-santa.loadbalancer.server.port=8080
+
+volumes:
+  letsencrypt:
+  santa-data:
