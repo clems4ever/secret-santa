@@ -6,6 +6,7 @@ import { afterEach } from 'vitest'
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  document.documentElement.lang = ''
   // The notifications store is global; start every test with an empty queue.
   act(() => notifications.clean())
 })

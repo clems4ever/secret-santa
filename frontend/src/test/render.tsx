@@ -9,22 +9,33 @@ import { I18nProvider } from '../i18n/I18nProvider'
 import { theme } from '../theme'
 
 // env="test" disables transitions and portals so content renders synchronously.
-export function TestProviders({ children }: { children: ReactNode }) {
+function MantineForTests({ children }: { children: ReactNode }) {
   return (
     <MantineProvider theme={theme} env="test">
       <Notifications />
-      <I18nProvider initial="en">{children}</I18nProvider>
+      {children}
     </MantineProvider>
   )
 }
 
+/** For components rendered on their own: adds an English I18nProvider. */
+export function TestProviders({ children }: { children: ReactNode }) {
+  return (
+    <MantineForTests>
+      <I18nProvider initial="en">{children}</I18nProvider>
+    </MantineForTests>
+  )
+}
+
 export function renderApp(api: Api, path = '/') {
+  // App brings its own I18nProvider; nesting a second one would make both
+  // fight over <html lang>.
   return render(
-    <TestProviders>
+    <MantineForTests>
       <MemoryRouter initialEntries={[path]}>
         <App api={api} />
       </MemoryRouter>
-    </TestProviders>,
+    </MantineForTests>,
   )
 }
 
