@@ -124,8 +124,10 @@ describe('language in the app', () => {
     api.defaultLanguage = 'fr'
     const { unmount } = renderApp(api)
     await screen.findByText('Les échanges de cadeaux, version féerique')
-    await userEvent.click(screen.getByLabelText('English'))
+    expect(screen.queryByRole('button', { name: /français/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /english/i }))
     expect(await screen.findByText('Gift exchanges, made merry')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /français/i })).toBeInTheDocument()
     expect(localStorage.getItem('santa.language')).toBe('en')
     expect(document.documentElement.lang).toBe('en')
     unmount()
@@ -166,10 +168,16 @@ describe('language in the app', () => {
     expect(await screen.findByText("Seul l'organisateur peut faire cela.")).toBeInTheDocument()
     expect(api.projects.get(id)!.drawnAt).not.toBeNull()
 
-    // Switching language from the header updates everything in place.
-    await userEvent.click(screen.getByLabelText('English'))
+    // Switching language from the account menu updates everything in place.
+    await userEvent.click(screen.getByRole('button', { name: 'Menu du compte' }))
+    expect(await screen.findByRole('menuitem', { name: /français/i })).toHaveAttribute('aria-current', 'true')
+    await userEvent.click(screen.getByRole('menuitem', { name: /english/i }))
     expect(await screen.findByText('Your Secret Santa match')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /hide/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /redraw names/i })).toBeInTheDocument()
+    expect(localStorage.getItem('santa.language')).toBe('en')
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    expect(await screen.findByRole('menuitem', { name: /english/i })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('menuitem', { name: /français/i })).not.toHaveAttribute('aria-current')
   })
 })

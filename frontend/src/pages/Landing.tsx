@@ -1,9 +1,9 @@
-import { Button, Center, Container, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { Box, Button, Center, Container, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { IconLink, IconArrowsShuffle, IconUsersGroup } from '@tabler/icons-react'
 import { useLocation } from 'react-router-dom'
 import { useApi } from '../api/context'
 import { useI18n } from '../i18n/I18nProvider'
-import { LanguageSwitch } from '../i18n/LanguageSwitch'
+import { LanguageLinks } from '../i18n/LanguageSwitch'
 import { OrnamentGarland } from '../components/festive/Ornament'
 import { Snowfall } from '../components/festive/Snowfall'
 import { Logo } from '../components/Logo'
@@ -36,9 +36,6 @@ export function Landing({ invited = false }: { invited?: boolean }) {
     <Center mih="100dvh" p="md" className={classes.page}>
       <Snowfall count={70} />
       <OrnamentGarland />
-      <div className={classes.language}>
-        <LanguageSwitch variant="dark" />
-      </div>
       <Container size={440} w="100%" px={0} pos="relative">
         <Paper p={{ base: 'xl', sm: 40 }} shadow="xl" className={classes.card}>
           <Stack align="center" gap="lg" ta="center">
@@ -81,6 +78,9 @@ export function Landing({ invited = false }: { invited?: boolean }) {
         <Text ta="center" c="rgba(255,255,255,0.6)" size="xs" mt="lg">
           {t.landing.footer}
         </Text>
+        <Box mt="xs">
+          <LanguageLinks color="rgba(255,255,255,0.55)" />
+        </Box>
       </Container>
     </Center>
   )

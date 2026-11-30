@@ -127,7 +127,8 @@ try {
   await farid.getByText('Names already drawn').waitFor()
   assert.equal(await farid.getByRole('button', { name: 'Join group' }).count(), 0)
   // …and the language switch translates the page in place.
-  await farid.getByLabel('Français').click()
+  await farid.getByRole('button', { name: 'Account menu' }).click()
+  await farid.getByRole('menuitem', { name: 'Français' }).click()
   await farid.getByText('Tirage déjà effectué').waitFor()
   if (shots) await farid.screenshot({ path: `${shots}/french.png` })
 

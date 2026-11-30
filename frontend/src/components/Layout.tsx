@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '../api/context'
 import { useI18n } from '../i18n/I18nProvider'
-import { LanguageSwitch } from '../i18n/LanguageSwitch'
+import { LanguageMenuItems } from '../i18n/LanguageSwitch'
 import { Snowfall } from './festive/Snowfall'
 import { StringLights } from './festive/StringLights'
 import { Logo } from './Logo'
@@ -23,8 +23,6 @@ export function Layout({ children }: { children: ReactNode }) {
             <Anchor component={Link} to="/" underline="never" aria-label={t.layout.home}>
               <Logo inverted />
             </Anchor>
-            <Group gap="sm" wrap="nowrap">
-            <LanguageSwitch variant="dark" />
             <Menu position="bottom-end" width={220} shadow="md">
               <Menu.Target>
                 <UnstyledButton className={classes.user} aria-label={t.layout.accountMenu}>
@@ -39,12 +37,13 @@ export function Layout({ children }: { children: ReactNode }) {
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Label>{user.email}</Menu.Label>
+                <LanguageMenuItems />
+                <Menu.Divider />
                 <Menu.Item leftSection={<IconLogout size={16} />} onClick={signOut}>
                   {t.layout.signOut}
                 </Menu.Item>
               </Menu.Dropdown>
             </Menu>
-            </Group>
           </Group>
         </Container>
         <StringLights />
