@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { rand } from './Snowfall'
+import { rand } from './random'
 import classes from './festive.module.css'
 
 const colors = ['#ffd43b', '#ffffff', '#69db7c', '#ffa8a8', '#f6d97b']

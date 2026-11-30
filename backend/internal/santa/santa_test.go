@@ -21,8 +21,23 @@ var (
 	fixed = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 )
 
+// must fails the test run if a setup step returns an error.
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+// check fails the test run if a setup step returns an error.
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
 func reverse(n int, swap func(i, j int)) {
-	for i := 0; i < n/2; i++ {
+	for i := range n / 2 {
 		swap(i, n-1-i)
 	}
 }
@@ -87,26 +102,26 @@ func TestJoinLeaveRemove(t *testing.T) {
 	if _, ok := p.Member("zzz"); ok {
 		t.Fatal("unexpected member")
 	}
-	if _, err := s.Leave(ctx, p.ID, "a"); !errors.Is(err, santa.ErrOwnerCanLeave) {
+	if _, err = s.Leave(ctx, p.ID, "a"); !errors.Is(err, santa.ErrOwnerCanLeave) {
 		t.Fatalf("owner leave err = %v", err)
 	}
-	if _, err := s.Leave(ctx, p.ID, "zzz"); !errors.Is(err, santa.ErrNotMember) {
+	if _, err = s.Leave(ctx, p.ID, "zzz"); !errors.Is(err, santa.ErrNotMember) {
 		t.Fatalf("non-member leave err = %v", err)
 	}
 	if p, err = s.Leave(ctx, p.ID, "b"); err != nil || p.IsMember("b") {
 		t.Fatalf("leave failed: %v", err)
 	}
-	s.Join(ctx, p.ID, carol)
-	if _, err := s.RemoveMember(ctx, p.ID, "c", "a"); !errors.Is(err, santa.ErrForbidden) {
+	must(s.Join(ctx, p.ID, carol))
+	if _, err = s.RemoveMember(ctx, p.ID, "c", "a"); !errors.Is(err, santa.ErrForbidden) {
 		t.Fatalf("non-owner remove err = %v", err)
 	}
-	if _, err := s.RemoveMember(ctx, p.ID, "a", "a"); !errors.Is(err, santa.ErrOwnerCanLeave) {
+	if _, err = s.RemoveMember(ctx, p.ID, "a", "a"); !errors.Is(err, santa.ErrOwnerCanLeave) {
 		t.Fatalf("remove owner err = %v", err)
 	}
 	if p, err = s.RemoveMember(ctx, p.ID, "a", "c"); err != nil || p.IsMember("c") {
 		t.Fatalf("remove failed: %v", err)
 	}
-	if _, err := s.Join(ctx, "missing", bob); !errors.Is(err, santa.ErrNotFound) {
+	if _, err = s.Join(ctx, "missing", bob); !errors.Is(err, santa.ErrNotFound) {
 		t.Fatalf("join missing err = %v", err)
 	}
 }
@@ -114,12 +129,12 @@ func TestJoinLeaveRemove(t *testing.T) {
 func TestDraw(t *testing.T) {
 	s := newService(t)
 	p, _ := s.Create(ctx, alice, santa.Details{Title: "Party", Description: ""})
-	s.Join(ctx, p.ID, bob)
+	must(s.Join(ctx, p.ID, bob))
 	if _, err := s.Draw(ctx, p.ID, "a"); !errors.Is(err, santa.ErrNotEnough) {
 		t.Fatalf("too few err = %v", err)
 	}
-	s.Join(ctx, p.ID, carol)
-	s.Join(ctx, p.ID, dan)
+	must(s.Join(ctx, p.ID, carol))
+	must(s.Join(ctx, p.ID, dan))
 	if _, err := s.Draw(ctx, p.ID, "b"); !errors.Is(err, santa.ErrForbidden) {
 		t.Fatalf("non-owner draw err = %v", err)
 	}
@@ -153,7 +168,7 @@ func TestDraw(t *testing.T) {
 
 func TestDrawIsAlwaysDerangement(t *testing.T) {
 	members := []santa.User{alice, bob, carol, dan, {ID: "e"}, {ID: "f"}}
-	for seed := 0; seed < 50; seed++ {
+	for seed := range 50 {
 		k := seed
 		shuffle := func(n int, swap func(i, j int)) {
 			for i := n - 1; i > 0; i-- {
@@ -164,7 +179,7 @@ func TestDrawIsAlwaysDerangement(t *testing.T) {
 		s := santa.NewService(store.NewMemory(), func() string { return "p" }, time.Now, shuffle)
 		p, _ := s.Create(ctx, alice, santa.Details{Title: "t", Description: ""})
 		for _, m := range members[1:] {
-			s.Join(ctx, p.ID, m)
+			must(s.Join(ctx, p.ID, m))
 		}
 		p, err := s.Draw(ctx, p.ID, "a")
 		if err != nil {
@@ -242,22 +257,22 @@ func TestEventDate(t *testing.T) {
 func TestUpdateDetails(t *testing.T) {
 	s := newService(t)
 	p, _ := s.Create(ctx, alice, santa.Details{Title: "Party"})
-	s.Join(ctx, p.ID, bob)
-	s.Join(ctx, p.ID, carol)
+	must(s.Join(ctx, p.ID, bob))
+	must(s.Join(ctx, p.ID, carol))
 
 	u, err := s.UpdateDetails(ctx, p.ID, "a", santa.Details{Title: " New title ", Description: " Budget 20 ", EventDate: "2026-12-24"})
 	if err != nil || u.Title != "New title" || u.Description != "Budget 20" || u.EventDate != "2026-12-24" {
 		t.Fatalf("update: %+v %v", u, err)
 	}
-	if _, err := s.UpdateDetails(ctx, p.ID, "b", santa.Details{Title: "Hijack"}); !errors.Is(err, santa.ErrForbidden) {
+	if _, err = s.UpdateDetails(ctx, p.ID, "b", santa.Details{Title: "Hijack"}); !errors.Is(err, santa.ErrForbidden) {
 		t.Fatalf("member update: %v", err)
 	}
 	for _, d := range []santa.Details{{Title: ""}, {Title: "x", EventDate: "nope"}} {
-		if _, err := s.UpdateDetails(ctx, p.ID, "a", d); !errors.Is(err, santa.ErrInvalid) {
+		if _, err = s.UpdateDetails(ctx, p.ID, "a", d); !errors.Is(err, santa.ErrInvalid) {
 			t.Fatalf("invalid %+v: %v", d, err)
 		}
 	}
-	if _, err := s.UpdateDetails(ctx, "missing", "a", santa.Details{Title: "x"}); !errors.Is(err, santa.ErrNotFound) {
+	if _, err = s.UpdateDetails(ctx, "missing", "a", santa.Details{Title: "x"}); !errors.Is(err, santa.ErrNotFound) {
 		t.Fatalf("missing: %v", err)
 	}
 	// Details stay editable after the draw, and editing never touches the draw.

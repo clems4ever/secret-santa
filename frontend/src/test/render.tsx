@@ -1,31 +1,9 @@
-import { MantineProvider } from '@mantine/core'
-import { Notifications } from '@mantine/notifications'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { App } from '../App'
 import type { Api } from '../api/client'
-import { I18nProvider } from '../i18n/I18nProvider'
-import { theme } from '../theme'
-
-// env="test" disables transitions and portals so content renders synchronously.
-function MantineForTests({ children }: { children: ReactNode }) {
-  return (
-    <MantineProvider theme={theme} env="test">
-      <Notifications />
-      {children}
-    </MantineProvider>
-  )
-}
-
-/** For components rendered on their own: adds an English I18nProvider. */
-export function TestProviders({ children }: { children: ReactNode }) {
-  return (
-    <MantineForTests>
-      <I18nProvider initial="en">{children}</I18nProvider>
-    </MantineForTests>
-  )
-}
+import { MantineForTests, TestProviders } from './providers'
 
 export function renderApp(api: Api, path = '/') {
   // App brings its own I18nProvider; nesting a second one would make both

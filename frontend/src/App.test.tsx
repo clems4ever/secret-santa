@@ -1,10 +1,14 @@
-import { screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ApiContext, SessionContext, useApi, useSession } from './api/context'
-import { render } from '@testing-library/react'
 import { FakeApi } from './test/fakeApi'
 import { renderApp } from './test/render'
+
+function Bad({ hook }: { hook: () => unknown }) {
+  hook()
+  return null
+}
 
 describe('App', () => {
   it('shows the landing page when signed out', async () => {
@@ -47,10 +51,6 @@ describe('App', () => {
   })
 
   it('context hooks require providers', () => {
-    const Bad = ({ hook }: { hook: () => unknown }) => {
-      hook()
-      return null
-    }
     expect(() => render(<Bad hook={useApi} />)).toThrow('ApiContext missing')
     expect(() => render(<Bad hook={useSession} />)).toThrow('SessionContext missing')
     expect(ApiContext).toBeDefined()

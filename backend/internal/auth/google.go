@@ -15,7 +15,7 @@ import (
 // Google endpoints.
 const (
 	GoogleAuthURL     = "https://accounts.google.com/o/oauth2/v2/auth"
-	GoogleTokenURL    = "https://oauth2.googleapis.com/token"
+	GoogleTokenURL    = "https://oauth2.googleapis.com/token" //nolint:gosec // G101: a public endpoint URL, not a credential
 	GoogleUserInfoURL = "https://openidconnect.googleapis.com/v1/userinfo"
 )
 
@@ -60,7 +60,8 @@ func (g *Google) Exchange(ctx context.Context, code, redirectURI string) (santa.
 		"redirect_uri":  {redirectURI},
 		"grant_type":    {"authorization_code"},
 	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, g.TokenEndpoint, strings.NewReader(form.Encode()))
+	// G704: endpoints are Google's fixed URLs (overridden only in tests), never user input.
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, g.TokenEndpoint, strings.NewReader(form.Encode())) //nolint:gosec // G704: fixed endpoint
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	var tok struct {
 		AccessToken string `json:"access_token"`
@@ -71,7 +72,7 @@ func (g *Google) Exchange(ctx context.Context, code, redirectURI string) (santa.
 	if tok.AccessToken == "" {
 		return santa.User{}, errors.New("token exchange: no access token")
 	}
-	req, _ = http.NewRequestWithContext(ctx, http.MethodGet, g.User, nil)
+	req, _ = http.NewRequestWithContext(ctx, http.MethodGet, g.User, http.NoBody) //nolint:gosec // G704: fixed endpoint
 	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
 	var info struct {
 		Sub      string `json:"sub"`
@@ -94,11 +95,11 @@ func (g *Google) Exchange(ctx context.Context, code, redirectURI string) (santa.
 }
 
 func (g *Google) do(req *http.Request, out any) error {
-	res, err := g.HTTP.Do(req)
+	res, err := g.HTTP.Do(req) //nolint:gosec // G704: requests are built above for fixed endpoints
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("status %d", res.StatusCode)
 	}

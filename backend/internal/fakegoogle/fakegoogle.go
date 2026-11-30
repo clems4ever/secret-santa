@@ -71,7 +71,9 @@ func (p *Provider) chooser(w http.ResponseWriter, r *http.Request) {
 		entries[i] = entry{User: u, Initial: string([]rune(u.Name)[:1]), Href: target.String(), Hue: (i * 57) % 360}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	page.Execute(w, entries)
+	if err := page.Execute(w, entries); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 var page = template.Must(template.New("chooser").Parse(`<!doctype html>

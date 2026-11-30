@@ -1,6 +1,6 @@
 import { Anchor, Group, Menu } from '@mantine/core'
 import { IconCheck, IconLanguage } from '@tabler/icons-react'
-import { useI18n } from './I18nProvider'
+import { useI18n } from './useI18n'
 import { languageNames, languages } from './messages'
 
 /** Language choices for a dropdown menu, e.g. the account menu. */

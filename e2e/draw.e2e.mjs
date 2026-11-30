@@ -32,12 +32,22 @@ for (let i = 0; ; i++) {
 
 const browser = await chromium.launch()
 const failures = []
+// The one expected failed request: members polling a group after the
+// organizer deleted it get a 404 for that group.
+let deletedGroupUrl = null
 // Other members are shown as first name + last-name initial.
 const short = (full) => full.replace(/^(\S+).*\s(\S)\S*$/, '$1 $2.')
 async function signIn(name, mobile = false) {
   const ctx = await browser.newContext(mobile ? devices['iPhone 13'] : { viewport: { width: 1280, height: 860 } })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => failures.push(`${name}: ${e.message}`))
+  // Browser console warnings and errors fail the run too.
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return
+    const url = msg.location().url
+    if (deletedGroupUrl && url.endsWith(deletedGroupUrl) && msg.text().includes('404')) return
+    failures.push(`${name}: console.${msg.type()}: ${msg.text()} (${url})`)
+  })
   await page.goto(base)
   await page.getByRole('link', { name: /continue with google/i }).click()
   await page.getByText(name, { exact: true }).click()
@@ -170,6 +180,7 @@ try {
   await alice.getByRole('button', { name: /delete group/i }).last().click()
   const del = alice.getByRole('dialog', { name: 'Delete group?' })
   await del.getByText(/permanently deleted for all 5 members/).waitFor()
+  deletedGroupUrl = `/api/projects/${new URL(link).pathname.split('/').pop()}`
   await del.getByRole('button', { name: 'Delete' }).click()
   await alice.getByText('Your Secret Santas').waitFor()
   assert.equal(await alice.getByText('E2E exchange').count(), 0, 'group gone from organizer list')
@@ -178,7 +189,7 @@ try {
   await pages['Carla Gómez'].getByText('Your Secret Santas').waitFor()
   assert.equal(await pages['Carla Gómez'].getByText('E2E exchange').count(), 0, 'group gone for members')
 
-  assert.deepEqual(failures, [], 'no page errors')
+  assert.deepEqual(failures, [], 'no page errors or console warnings')
   console.log('✔ draw e2e passed')
 } finally {
   await browser.close()

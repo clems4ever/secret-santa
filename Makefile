@@ -1,4 +1,10 @@
-.PHONY: test coverage e2e build dev clean
+.PHONY: lint test coverage e2e build dev clean
+
+# Linters, all strict: any warning is an error.
+lint:
+	cd backend && golangci-lint run ./...
+	cd frontend && npx tsc -b && npx oxlint --deny-warnings src
+	actionlint
 
 test:
 	cd backend && go test -race ./...

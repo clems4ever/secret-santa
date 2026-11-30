@@ -13,6 +13,19 @@ import (
 
 var ctx = context.Background()
 
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func check(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
 type fakeFS struct {
 	files    map[string][]byte
 	readErr  error
@@ -50,8 +63,8 @@ func TestMemoryCRUD(t *testing.T) {
 	if err := m.Create(ctx, project("1", "a", t0)); err == nil {
 		t.Fatal("duplicate should fail")
 	}
-	m.Create(ctx, project("2", "a", t0.Add(time.Hour)))
-	m.Create(ctx, project("3", "b", t0))
+	check(m.Create(ctx, project("2", "a", t0.Add(time.Hour))))
+	check(m.Create(ctx, project("3", "b", t0)))
 
 	got, err := m.Get(ctx, "1")
 	if err != nil || got.ID != "1" {
@@ -61,7 +74,7 @@ func TestMemoryCRUD(t *testing.T) {
 	if again, _ := m.Get(ctx, "1"); again.Title != "1" {
 		t.Fatal("Get must return a copy")
 	}
-	if _, err := m.Get(ctx, "x"); !errors.Is(err, santa.ErrNotFound) {
+	if _, err = m.Get(ctx, "x"); !errors.Is(err, santa.ErrNotFound) {
 		t.Fatal("expected not found")
 	}
 
@@ -97,10 +110,10 @@ func TestPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Create(ctx, project("1", "a", time.Unix(1, 0)))
-	m.Create(ctx, project("2", "a", time.Unix(2, 0)))
-	m.Update(ctx, "2", func(p *santa.Project) error { p.Title = "two"; return nil })
-	m.Delete(ctx, "1")
+	check(m.Create(ctx, project("1", "a", time.Unix(1, 0))))
+	check(m.Create(ctx, project("2", "a", time.Unix(2, 0))))
+	must(m.Update(ctx, "2", func(p *santa.Project) error { p.Title = "two"; return nil }))
+	check(m.Delete(ctx, "1"))
 
 	m2, err := Open(fs, "db.json")
 	if err != nil {
@@ -124,7 +137,7 @@ func TestPersistenceErrors(t *testing.T) {
 
 	fs := &fakeFS{files: map[string][]byte{}}
 	m, _ := Open(fs, "db.json")
-	m.Create(ctx, project("1", "a", time.Unix(1, 0)))
+	check(m.Create(ctx, project("1", "a", time.Unix(1, 0))))
 	fs.writeErr = errors.New("disk full")
 	if err := m.Create(ctx, project("2", "a", time.Unix(1, 0))); err == nil {
 		t.Fatal("expected create error")

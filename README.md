@@ -60,6 +60,7 @@ Go backend, React + TypeScript + Mantine frontend.
 make dev    # http://localhost:8080 with a fake Google sign-in to switch between test users
 make test   # Go and frontend tests
 make e2e    # browser test of the full flow
+make lint   # golangci-lint, oxlint, tsc and actionlint; warnings are errors
 ```
 
 ## License

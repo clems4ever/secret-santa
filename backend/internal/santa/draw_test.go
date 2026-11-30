@@ -98,7 +98,7 @@ func cycleKey(p *santa.Project) string {
 func TestDrawIsValidForEveryGroupSize(t *testing.T) {
 	shuffle := seeded(1)
 	for n := santa.MinMembersToDraw; n <= 60; n++ {
-		for round := 0; round < 100; round++ {
+		for range 100 {
 			svc := service(shuffle)
 			p := group(t, svc, users(n))
 			p, err := svc.Draw(ctx, p.ID, "u00")
@@ -153,10 +153,10 @@ var chiCritical = map[int]float64{3: 25.9, 4: 28.5, 5: 30.9}
 
 // arrangementSkew draws 4 people `trials` times and returns the chi-square of
 // how often each of the (4-1)! = 6 possible gift loops came up.
-func arrangementSkew(t *testing.T, shuffle santa.Shuffler, trials int) (float64, map[string]int) {
-	counts := map[string]int{}
+func arrangementSkew(t *testing.T, shuffle santa.Shuffler, trials int) (chi2 float64, counts map[string]int) {
+	counts = map[string]int{}
 	members := users(4)
-	for i := 0; i < trials; i++ {
+	for range trials {
 		svc := service(shuffle)
 		p := group(t, svc, members)
 		p, _ = svc.Draw(ctx, p.ID, "u00")
@@ -174,7 +174,7 @@ func giverSkew(t *testing.T, shuffle santa.Shuffler, n, trials int) float64 {
 	for _, m := range members {
 		counts[m.ID] = map[string]int{}
 	}
-	for i := 0; i < trials; i++ {
+	for range trials {
 		svc := service(shuffle)
 		p := group(t, svc, members)
 		p, _ = svc.Draw(ctx, p.ID, "u00")
@@ -211,10 +211,10 @@ func TestEachGiverIsEquallyLikelyToGetAnyoneElse(t *testing.T) {
 }
 
 // naiveShuffle is the classic broken shuffle (swap with any index), which is
-// known to favour some permutations.
+// known to favor some permutations.
 func naiveShuffle(r *rand.Rand) santa.Shuffler {
 	return func(n int, swap func(i, j int)) {
-		for i := 0; i < n; i++ {
+		for i := range n {
 			swap(i, r.IntN(n))
 		}
 	}
@@ -229,7 +229,7 @@ func TestFairnessChecksDetectBias(t *testing.T) {
 	}
 	// Joining everyone into one loop smooths the naive shuffle's bias out
 	// of the per-giver view, so that check is exercised with a shuffle that
-	// keeps join order 5% of the time (favouring "gift the next joiner").
+	// keeps join order 5% of the time (favoring "gift the next joiner").
 	sticky := func(n int, swap func(i, j int)) {
 		if r.IntN(20) != 0 {
 			r.Shuffle(n, swap)
@@ -295,7 +295,7 @@ func TestDrawRejectsCorruptMembership(t *testing.T) {
 	// refuse rather than produce a broken assignment.
 	st := store.NewMemory()
 	dup := santa.User{ID: "a"}
-	st.Create(ctx, &santa.Project{ID: "x", OwnerID: "a", Members: []santa.User{dup, dup, {ID: "b"}}})
+	check(st.Create(ctx, &santa.Project{ID: "x", OwnerID: "a", Members: []santa.User{dup, dup, {ID: "b"}}}))
 	svc := santa.NewService(st, nil, time.Now, seeded(6))
 	if _, err := svc.Draw(ctx, "x", "a"); !errors.Is(err, santa.ErrInvalidDraw) {
 		t.Fatalf("err = %v", err)
@@ -329,7 +329,7 @@ func TestConcurrentDrawsProduceExactlyOneResult(t *testing.T) {
 	p := group(t, svc, users(10))
 	var wg sync.WaitGroup
 	results := make(chan error, 50)
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -356,13 +356,13 @@ func TestConcurrentDrawsProduceExactlyOneResult(t *testing.T) {
 }
 
 func TestJoinsRacingTheDrawStayConsistent(t *testing.T) {
-	for round := 0; round < 30; round++ {
+	for range 30 {
 		svc := service(rand.Shuffle)
 		p := group(t, svc, users(3))
 		var wg sync.WaitGroup
 		var mu sync.Mutex
 		joined := map[string]bool{}
-		for i := 0; i < 20; i++ {
+		for i := range 20 {
 			wg.Add(1)
 			go func(i int) {
 				defer wg.Done()
@@ -449,11 +449,15 @@ func TestRedrawRules(t *testing.T) {
 }
 
 func TestRedrawAlwaysChangesAndStaysValid(t *testing.T) {
-	for _, n := range []int{3, 4, 5, 12} {
-		svc := service(seeded(uint64(n)))
+	for _, tc := range []struct {
+		n    int
+		seed uint64
+	}{{3, 3}, {4, 4}, {5, 5}, {12, 12}} {
+		n := tc.n
+		svc := service(seeded(tc.seed))
 		p := group(t, svc, users(n))
 		p, _ = svc.Draw(ctx, p.ID, "u00")
-		for i := 0; i < 500; i++ {
+		for i := range 500 {
 			next, err := svc.Redraw(ctx, p.ID, "u00")
 			if err != nil {
 				t.Fatal(err)
@@ -493,7 +497,7 @@ func TestRedrawIsUniformOverTheOtherArrangements(t *testing.T) {
 	members := users(4)
 	counts := map[string]int{}
 	var previous string
-	for i := 0; i < trials; i++ {
+	for range trials {
 		svc := service(noShuffle)
 		p := group(t, svc, members)
 		p, _ = svc.Draw(ctx, p.ID, "u00") // identity loop u00>u01>u02>u03
@@ -518,16 +522,16 @@ func TestRedrawIsUniformOverTheOtherArrangements(t *testing.T) {
 
 func storeWith(p *santa.Project) santa.Store {
 	st := store.NewMemory()
-	st.Create(ctx, p)
+	check(st.Create(ctx, p))
 	return st
 }
 
 func TestConcurrentRedrawsStayValid(t *testing.T) {
 	svc := service(rand.Shuffle)
 	p := group(t, svc, users(8))
-	svc.Draw(ctx, p.ID, "u00")
+	must(svc.Draw(ctx, p.ID, "u00"))
 	var wg sync.WaitGroup
-	for i := 0; i < 40; i++ {
+	for range 40 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -549,7 +553,7 @@ func TestDeleteDrawnGroupIsPersisted(t *testing.T) {
 	st, _ := store.Open(store.OSFileSystem{}, path)
 	svc := santa.NewService(st, func() string { return "p" }, time.Now, rand.Shuffle)
 	p := group(t, svc, users(3))
-	svc.Draw(ctx, p.ID, "u00")
+	must(svc.Draw(ctx, p.ID, "u00"))
 	if err := svc.Delete(ctx, p.ID, "u01"); !errors.Is(err, santa.ErrForbidden) {
 		t.Fatalf("member delete: %v", err)
 	}
@@ -599,7 +603,7 @@ func TestNobodyIsGiftedTwiceAndEveryoneHasAGiftToGive(t *testing.T) {
 	shufflers := map[string]santa.Shuffler{"seeded": seeded(42), "production": rand.Shuffle}
 	for name, shuffle := range shufflers {
 		for n := santa.MinMembersToDraw; n <= 100; n++ {
-			for round := 0; round < 30; round++ {
+			for range 30 {
 				svc := service(shuffle)
 				members := users(n)
 				p := group(t, svc, members)
@@ -619,7 +623,7 @@ func TestRedrawsKeepOneGiftEach(t *testing.T) {
 		members := users(n)
 		p := group(t, svc, members)
 		p, _ = svc.Draw(ctx, p.ID, "u00")
-		for i := 0; i < 200; i++ {
+		for i := range 200 {
 			var err error
 			if p, err = svc.Redraw(ctx, p.ID, "u00"); err != nil {
 				t.Fatal(err)

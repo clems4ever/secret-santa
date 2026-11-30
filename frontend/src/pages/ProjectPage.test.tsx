@@ -219,6 +219,18 @@ describe('ProjectPage as guest or member', () => {
   })
 })
 
+function renderPage(api: FakeApi, id: string, pollMs: number) {
+  return renderRoute(
+    <ApiContext.Provider value={api}>
+      <SessionContext.Provider value={{ user: api.user!, signOut: () => {} }}>
+        <ProjectPage pollMs={pollMs} />
+      </SessionContext.Provider>
+    </ApiContext.Provider>,
+    `/p/${id}`,
+    '/p/:id',
+  )
+}
+
 describe('ProjectPage live updates and sharing', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -226,17 +238,7 @@ describe('ProjectPage live updates and sharing', () => {
     delete navigator.share
   })
 
-  function renderPage(api: FakeApi, id: string, pollMs: number) {
-    return renderRoute(
-      <ApiContext.Provider value={api}>
-        <SessionContext.Provider value={{ user: api.user!, signOut: () => {} }}>
-          <ProjectPage pollMs={pollMs} />
-        </SessionContext.Provider>
-      </ApiContext.Provider>,
-      `/p/${id}`,
-      '/p/:id',
-    )
-  }
+
 
   it('polls for new members', async () => {
     const api = new FakeApi(alice)
@@ -248,7 +250,7 @@ describe('ProjectPage live updates and sharing', () => {
   })
 
   it('shares with the native share sheet when available', async () => {
-    const share = vi.fn().mockResolvedValue(undefined)
+    const share = vi.fn<Navigator['share']>().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const api = new FakeApi(alice)
     const id = api.seed(alice, 'Party')
@@ -258,7 +260,7 @@ describe('ProjectPage live updates and sharing', () => {
   })
 
   it('ignores a cancelled share sheet', async () => {
-    const share = vi.fn().mockRejectedValue(new Error('AbortError'))
+    const share = vi.fn<Navigator['share']>().mockRejectedValue(new Error('AbortError'))
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const api = new FakeApi(alice)
     const id = api.seed(alice, 'Party')
@@ -314,15 +316,17 @@ describe('Removed member', () => {
   })
 })
 
+async function drawnGroupAsOwner() {
+  const api = new FakeApi(alice)
+  const id = api.seed(alice, 'Party', [bob, carla])
+  await api.draw(id) // alice -> bob
+  renderApp(api, `/p/${id}`)
+  await screen.findByText('Names have been drawn!')
+  return { api, id }
+}
+
 describe('Redraw', () => {
-  async function drawnGroupAsOwner() {
-    const api = new FakeApi(alice)
-    const id = api.seed(alice, 'Party', [bob, carla])
-    await api.draw(id) // alice -> bob
-    renderApp(api, `/p/${id}`)
-    await screen.findByText('Names have been drawn!')
-    return { api, id }
-  }
+
 
   it('asks for confirmation and gives the organizer a new match', async () => {
     const { api, id } = await drawnGroupAsOwner()

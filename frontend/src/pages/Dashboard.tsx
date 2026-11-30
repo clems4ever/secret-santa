@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApi, useSession } from '../api/context'
 import type { Project } from '../api/types'
-import { useI18n } from '../i18n/I18nProvider'
+import { firstName } from '../i18n/names'
+import { useI18n } from '../i18n/useI18n'
 import { ProjectFormModal } from '../components/ProjectFormModal'
 import { OrnamentGarland } from '../components/festive/Ornament'
 import { Snowfall } from '../components/festive/Snowfall'
@@ -87,7 +88,7 @@ export function Dashboard() {
     api.listProjects().then(setProjects, (e: unknown) => setError(errorMessage(e)))
   }, [api, errorMessage])
 
-  const firstName = user.name.split(' ')[0]
+  const first = firstName(user.name)
 
   return (
     <Stack gap="xl">
@@ -96,7 +97,7 @@ export function Dashboard() {
         <OrnamentGarland compact />
         <Stack gap={6} pos="relative" maw={{ base: '62%', sm: '70%' }}>
           <Text size="sm" fw={600} c="gold.3" tt="uppercase" lts={1.2}>
-            {t.dashboard.hi(firstName)}
+            {t.dashboard.hi(first)}
           </Text>
           <Title order={1} c="white" fz={{ base: 28, sm: 36 }} lh={1.1}>
             {t.dashboard.title}

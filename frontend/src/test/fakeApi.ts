@@ -19,8 +19,9 @@ export const carla: User = { id: 'c', name: 'Carla Gómez', email: 'carla@exampl
 
 /** Like the backend: others only see a first name and last-name initial. */
 function publicName(full: string): string {
-  const parts = full.trim().split(/\s+/)
-  return parts.length < 2 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`
+  const [first = '', ...rest] = full.trim().split(/\s+/)
+  const initial = rest.at(-1)?.charAt(0).toUpperCase()
+  return initial ? `${first} ${initial}.` : first
 }
 
 const asPublic = (p: Person): Person => ({ ...p, name: publicName(p.name) })
@@ -79,7 +80,7 @@ export class FakeApi implements Api {
       description,
       eventDate,
       ownerId: owner.id,
-      members: [owner, ...others].map(({ id, name, picture }) => ({ id, name, picture })),
+      members: [owner, ...others].map((u) => ({ id: u.id, name: u.name, picture: u.picture })),
       assignments: null,
       createdAt: new Date(2026, 11, this.seq).toISOString(),
       drawnAt: null,
@@ -140,7 +141,7 @@ export class FakeApi implements Api {
   private assign(p: Stored, shift: number) {
     const n = p.members.length
     p.assignments = {}
-    p.members.forEach((m, i) => (p.assignments![m.id] = p.members[(i + shift) % n].id))
+    p.members.forEach((m, i) => (p.assignments![m.id] = p.members[(i + shift) % n]!.id))
     p.drawnAt = new Date(Date.UTC(2026, 11, 20, 9, ++this.draws)).toISOString()
   }
 

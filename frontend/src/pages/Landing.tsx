@@ -2,7 +2,7 @@ import { Box, Button, Center, Container, Group, Paper, Stack, Text, ThemeIcon, T
 import { IconLink, IconArrowsShuffle, IconUsersGroup } from '@tabler/icons-react'
 import { useLocation } from 'react-router-dom'
 import { useApi } from '../api/context'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/useI18n'
 import { LanguageLinks } from '../i18n/LanguageSwitch'
 import { OrnamentGarland } from '../components/festive/Ornament'
 import { Snowfall } from '../components/festive/Snowfall'

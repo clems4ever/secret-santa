@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Card, CopyButton, Group, Text, TextInput, Tooltip } from '@mantine/core'
 import { IconCheck, IconCopy, IconShare3 } from '@tabler/icons-react'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/useI18n'
 
 export function ShareCard({ url, title }: { url: string; title: string }) {
   const { t } = useI18n()

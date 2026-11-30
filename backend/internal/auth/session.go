@@ -85,7 +85,9 @@ func (s *Sessions) User(r *http.Request) (santa.User, bool) {
 }
 
 func (s *Sessions) cookie(name, value string, maxAge int) *http.Cookie {
-	return &http.Cookie{
+	// HttpOnly and SameSite are always set; Secure follows PUBLIC_URL because
+	// local development runs over plain HTTP.
+	return &http.Cookie{ //nolint:gosec // G124: Secure is configurable on purpose, see above
 		Name:     name,
 		Value:    value,
 		Path:     "/",

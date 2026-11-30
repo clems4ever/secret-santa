@@ -30,7 +30,7 @@ func New(svc *santa.Service, auth Authenticator, log *slog.Logger) *API {
 
 // Routes registers the API endpoints.
 func (a *API) Routes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/me", a.authed(a.me))
+	mux.HandleFunc("GET /api/me", a.me)
 	mux.HandleFunc("GET /api/projects", a.authed(a.list))
 	mux.HandleFunc("POST /api/projects", a.authed(a.create))
 	mux.HandleFunc("GET /api/projects/{id}", a.authed(a.get))
@@ -114,8 +114,15 @@ func view(p *santa.Project, viewer string) ProjectView {
 	return v
 }
 
-func (a *API) me(w http.ResponseWriter, _ *http.Request, u santa.User) {
-	writeJSON(w, http.StatusOK, u)
+// me returns the signed-in user, or null. Being signed out is a normal state
+// for this endpoint, so it is not answered with an error status (which
+// browsers would log as a console error on every visit).
+func (a *API) me(w http.ResponseWriter, r *http.Request) {
+	if u, ok := a.auth.User(r); ok {
+		writeJSON(w, http.StatusOK, u)
+		return
+	}
+	writeJSON(w, http.StatusOK, nil)
 }
 
 func (a *API) list(w http.ResponseWriter, r *http.Request, u santa.User) {
@@ -243,7 +250,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	_ = json.NewEncoder(w).Encode(v) // the client went away; nothing left to do
 }
 
 func writeError(w http.ResponseWriter, status int, code, msg string) {

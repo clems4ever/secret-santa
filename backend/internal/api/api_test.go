@@ -42,7 +42,7 @@ func newServer(st santa.Store) http.Handler {
 
 func call(t *testing.T, h http.Handler, user, method, path, body string, out any) int {
 	t.Helper()
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	req.Header.Set("X-User", user)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -57,11 +57,16 @@ func call(t *testing.T, h http.Handler, user, method, path, body string, out any
 func TestFullJourney(t *testing.T) {
 	h := newServer(store.NewMemory())
 
-	if code := call(t, h, "", "GET", "/api/me", "", nil); code != 401 {
+	var anonymous *santa.User
+	if code := call(t, h, "", "GET", "/api/me", "", &anonymous); code != 200 || anonymous != nil {
+		t.Fatalf("signed-out /api/me = %d %v, want 200 null", code, anonymous)
+	}
+	if code := call(t, h, "", "GET", "/api/projects", "", nil); code != 401 {
 		t.Fatalf("anonymous = %d", code)
 	}
 	var me santa.User
-	if call(t, h, "a", "GET", "/api/me", "", &me); me.Email != "a@x" {
+	call(t, h, "a", "GET", "/api/me", "", &me)
+	if me.Email != "a@x" {
 		t.Fatal("me failed")
 	}
 
@@ -114,7 +119,7 @@ func TestFullJourney(t *testing.T) {
 		t.Fatal("outsider must not see a giftee")
 	}
 	raw := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/api/projects/p1", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/projects/p1", http.NoBody)
 	req.Header.Set("X-User", "b")
 	h.ServeHTTP(raw, req)
 	if strings.Contains(raw.Body.String(), "assignments") {
@@ -125,7 +130,8 @@ func TestFullJourney(t *testing.T) {
 	}
 
 	var list []ProjectView
-	if call(t, h, "b", "GET", "/api/projects", "", &list); len(list) != 1 || list[0].Giftee.Name != "Carol" {
+	call(t, h, "b", "GET", "/api/projects", "", &list)
+	if len(list) != 1 || list[0].Giftee.Name != "Carol" {
 		t.Fatalf("list = %+v", list)
 	}
 	if code := call(t, h, "b", "DELETE", "/api/projects/p1", "", nil); code != 403 {
@@ -187,7 +193,7 @@ func TestInternalErrors(t *testing.T) {
 func TestErrorsCarryStableCodes(t *testing.T) {
 	h := newServer(store.NewMemory())
 	var body map[string]string
-	call(t, h, "", "GET", "/api/me", "", &body)
+	call(t, h, "", "GET", "/api/projects", "", &body)
 	if body["code"] != "unauthenticated" {
 		t.Fatalf("401 body = %v", body)
 	}
@@ -225,7 +231,7 @@ func TestEventDateAndEditing(t *testing.T) {
 		t.Fatalf("create = %d %+v", code, v)
 	}
 	raw := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/api/projects/p1", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/projects/p1", http.NoBody)
 	req.Header.Set("X-User", "b")
 	h.ServeHTTP(raw, req)
 	if !strings.Contains(raw.Body.String(), `"eventDate":"2026-12-19"`) {
@@ -280,7 +286,7 @@ func TestOthersOnlySeeFirstNameAndInitial(t *testing.T) {
 
 	for _, viewer := range []string{"a", "b", "c"} {
 		for _, path := range []string{"/api/projects/p1", "/api/projects"} {
-			req := httptest.NewRequest("GET", path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody)
 			req.Header.Set("X-User", viewer)
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)

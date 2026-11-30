@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { useApi } from '../api/context'
 import type { Project, ProjectDetails } from '../api/types'
 import { toDayString } from '../i18n/dates'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/useI18n'
 
 interface Props {
   opened: boolean

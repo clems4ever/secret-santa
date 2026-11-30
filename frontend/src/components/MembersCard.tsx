@@ -1,7 +1,7 @@
 import { Badge, Button, Card, Group, Stack, Text } from '@mantine/core'
 import { IconUserMinus } from '@tabler/icons-react'
 import type { Person, Project } from '../api/types'
-import { useI18n } from '../i18n/I18nProvider'
+import { useI18n } from '../i18n/useI18n'
 import { PersonAvatar } from './PersonAvatar'
 
 interface Props {

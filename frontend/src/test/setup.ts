@@ -1,7 +1,13 @@
 import '@testing-library/jest-dom/vitest'
 import { notifications } from '@mantine/notifications'
 import { act, cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { captureConsole, takeConsoleOutput } from './console'
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(captureConsole('error'))
+  vi.spyOn(console, 'warn').mockImplementation(captureConsole('warn'))
+})
 
 afterEach(() => {
   cleanup()
@@ -9,6 +15,10 @@ afterEach(() => {
   document.documentElement.lang = ''
   // The notifications store is global; start every test with an empty queue.
   act(() => notifications.clean())
+  const output = takeConsoleOutput()
+  if (output.length > 0) {
+    throw new Error(`Unexpected console output (warnings are errors):\n${output.join('\n')}`)
+  }
 })
 
 const { getComputedStyle } = window

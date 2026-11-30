@@ -17,11 +17,16 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx, os.Args[1:], os.Getenv, net.Listen); err != nil {
+	if err := runUntilSignal(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// runUntilSignal serves until SIGINT/SIGTERM, then shuts down gracefully.
+func runUntilSignal() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return run(ctx, os.Args[1:], os.Getenv, net.Listen)
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string, listen func(network, addr string) (net.Listener, error)) error {
@@ -33,7 +38,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, listen 
 		return errors.New("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required")
 	}
 	google := auth.NewGoogle(cfg.GoogleClientID, cfg.GoogleClientSecret, &http.Client{Timeout: 10 * time.Second})
-	h, err := app.NewHandler(cfg, app.DefaultDeps(google))
+	h, err := app.NewHandler(&cfg, app.DefaultDeps(google))
 	if err != nil {
 		return err
 	}

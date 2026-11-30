@@ -33,7 +33,7 @@ export interface Api {
   deleteProject(id: string): Promise<void>
 }
 
-const body = (d: ProjectDetails) => ({ title: d.title, description: d.description, eventDate: d.eventDate ?? '' })
+const toBody = (d: ProjectDetails) => ({ title: d.title, description: d.description, eventDate: d.eventDate ?? '' })
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -57,22 +57,16 @@ export class HttpApi implements Api {
     return data as T
   }
 
-  async me(): Promise<User | null> {
-    try {
-      return await this.request<User>('GET', '/api/me')
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) return null
-      throw e
-    }
-  }
+  /** The signed-in user, or null when signed out (answered with 200). */
+  me = () => this.request<User | null>('GET', '/api/me')
 
   config = () => this.request<PublicConfig>('GET', '/api/config')
   logout = () => this.request<void>('POST', '/auth/logout')
   loginUrl = (next: string) => `/auth/login?next=${encodeURIComponent(next)}`
   listProjects = () => this.request<Project[]>('GET', '/api/projects')
-  createProject = (details: ProjectDetails) => this.request<Project>('POST', '/api/projects', body(details))
+  createProject = (details: ProjectDetails) => this.request<Project>('POST', '/api/projects', toBody(details))
   updateProject = (id: string, details: ProjectDetails) =>
-    this.request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, body(details))
+    this.request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, toBody(details))
   getProject = (id: string) => this.request<Project>('GET', `/api/projects/${encodeURIComponent(id)}`)
   join = (id: string) => this.request<Project>('POST', `/api/projects/${encodeURIComponent(id)}/join`)
   leave = (id: string) => this.request<Project>('POST', `/api/projects/${encodeURIComponent(id)}/leave`)

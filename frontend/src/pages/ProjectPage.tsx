@@ -12,7 +12,8 @@ import { MembersCard } from '../components/MembersCard'
 import { ProjectFormModal } from '../components/ProjectFormModal'
 import { ShareCard } from '../components/ShareCard'
 import { StatusBadge } from '../components/StatusBadge'
-import { useI18n } from '../i18n/I18nProvider'
+import { firstName } from '../i18n/names'
+import { useI18n } from '../i18n/useI18n'
 import { NotFound } from './NotFound'
 import classes from './ProjectPage.module.css'
 
@@ -63,25 +64,24 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
       api.getProject(id).then(
         (p) => {
           if (seenDrawnAt.current && p.drawnAt && p.drawnAt !== seenDrawnAt.current) {
-            notifications.show({
-              color: 'gold',
-              title: t.project.redrawnTitle,
-              message: t.project.redrawnText,
-            })
+            notifications.show({ color: 'gold', title: t.project.redrawnTitle, message: t.project.redrawnText })
           }
           show(p)
+          return p
         },
         (e: unknown) => {
+          // Other errors are transient: the next poll tries again.
           if (e instanceof ApiError && e.status === 404) setMissing(true)
+          return null
         },
       ),
     [api, id, show, t],
   )
 
   useEffect(() => {
-    load()
-    const t = setInterval(load, pollMs)
-    return () => clearInterval(t)
+    void load()
+    const timer = setInterval(() => void load(), pollMs)
+    return () => clearInterval(timer)
   }, [load, pollMs])
 
   const drawn = !!project?.drawnAt
@@ -101,20 +101,21 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
   }
 
   if (missing) return <NotFound message={t.project.missing} />
-  if (!project)
+  if (!project) {
     return (
       <Stack data-testid="loading">
         <Skeleton h={36} w="60%" />
         <Skeleton h={200} radius="lg" />
       </Stack>
     )
+  }
 
   const shareUrl = `${window.location.origin}/p/${project.id}`
   const count = project.members.length
-  const ownerFirst = project.owner.name.split(' ')[0]
+  const ownerFirst = firstName(project.owner.name)
 
   const action = (() => {
-    if (project.giftee)
+    if (project.giftee) {
       return (
         <Stack gap="sm">
           <GifteeReveal key={`${project.giftee.id}@${project.drawnAt}`} giftee={project.giftee} />
@@ -133,9 +134,11 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
           )}
         </Stack>
       )
-    if (drawn)
+    }
+    if (drawn) {
       return <InfoCard icon={<IconLock size={26} />} title={t.project.closedTitle} text={t.project.closedText} />
-    if (!project.isMember)
+    }
+    if (!project.isMember) {
       return (
         <InfoCard
           icon={<IconUserPlus size={26} />}
@@ -147,6 +150,7 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
           </Button>
         </InfoCard>
       )
+    }
     if (project.isOwner) {
       const missingCount = MIN_MEMBERS_TO_DRAW - count
       return (
@@ -314,9 +318,10 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
         color="red"
         loading={busy}
         onClose={() => setRemoving(null)}
-        onConfirm={() => {
-          const member = removing!
-          run(() => api.removeMember(id, member.id), t.project.removed(member.name)).then(() => setRemoving(null))
+        onConfirm={async () => {
+          if (!removing) return
+          await run(() => api.removeMember(id, removing.id), t.project.removed(removing.name))
+          setRemoving(null)
         }}
       />
       <ConfirmModal

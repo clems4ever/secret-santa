@@ -5,19 +5,18 @@ package app
 import (
 	"context"
 	crand "crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -51,12 +50,12 @@ func LoadConfig(args []string, getenv func(string) string) (Config, error) {
 	if err != nil {
 		return c, err
 	}
-	fs := flag.NewFlagSet("secret-santa", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	fs.StringVar(&c.DefaultLanguage, "default-language", c.DefaultLanguage,
+	flags := flag.NewFlagSet("secret-santa", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	flags.StringVar(&c.DefaultLanguage, "default-language", c.DefaultLanguage,
 		"default UI language: "+strings.Join(Languages, " or ")+" (env DEFAULT_LANGUAGE)")
-	fs.StringVar(&c.Addr, "addr", c.Addr, "listen address (env ADDR)")
-	if err := fs.Parse(args); err != nil {
+	flags.StringVar(&c.Addr, "addr", c.Addr, "listen address (env ADDR)")
+	if err := flags.Parse(args); err != nil {
 		return c, fmt.Errorf("%w\nflags:\n  --default-language en|fr\n  --addr host:port", err)
 	}
 	if !slices.Contains(Languages, c.DefaultLanguage) {
@@ -116,14 +115,13 @@ func DefaultDeps(p auth.Provider) Deps {
 	}
 }
 
+// newID returns a random, URL-friendly project ID with 80 bits of entropy.
 func newID() string {
-	b := make([]byte, 8)
-	crand.Read(b) // never fails on supported platforms
-	return hex.EncodeToString(b)
+	return strings.ToLower(crand.Text())[:16]
 }
 
 // NewHandler builds the complete HTTP handler.
-func NewHandler(cfg Config, d Deps) (http.Handler, error) {
+func NewHandler(cfg *Config, d Deps) (http.Handler, error) {
 	if d.Store == nil {
 		if cfg.DataFile == "" {
 			d.Store = store.NewMemory()
@@ -150,14 +148,18 @@ func NewHandler(cfg Config, d Deps) (http.Handler, error) {
 	publicConfig, _ := json.Marshal(map[string]string{"defaultLanguage": cfg.DefaultLanguage})
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(publicConfig)
+		_, _ = w.Write(publicConfig)
 	})
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	if d.Mount != nil {
 		d.Mount(mux)
 	}
 	if cfg.StaticDir != "" {
-		mux.Handle("GET /", SPA(cfg.StaticDir))
+		spa, err := SPA(cfg.StaticDir)
+		if err != nil {
+			return nil, fmt.Errorf("static files: %w", err)
+		}
+		mux.Handle("GET /", spa)
 	}
 	return securityHeaders(mux), nil
 }
@@ -172,16 +174,22 @@ func securityHeaders(h http.Handler) http.Handler {
 }
 
 // SPA serves static files from dir, falling back to index.html so client-side
-// routes work on reload.
-func SPA(dir string) http.Handler {
-	files := http.FileServer(http.Dir(dir))
+// routes work on reload. Files are read through an os.Root, which cannot
+// escape dir (no "..", no symlinks out).
+func SPA(dir string) (http.Handler, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	fsys := root.FS()
+	files := http.FileServerFS(fsys)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		clean := path.Clean("/" + r.URL.Path)
 		if strings.HasPrefix(clean, "/api/") || strings.HasPrefix(clean, "/auth/") {
 			http.NotFound(w, r)
 			return
 		}
-		if info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(clean))); err == nil && !info.IsDir() {
+		if info, err := fs.Stat(fsys, strings.TrimPrefix(clean, "/")); err == nil && !info.IsDir() {
 			if strings.HasPrefix(clean, "/assets/") {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
@@ -189,11 +197,11 @@ func SPA(dir string) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeFile(w, r, filepath.Join(dir, "index.html"))
-	})
+		http.ServeFileFS(w, r, fsys, "index.html")
+	}), nil
 }
 
-// Serve runs the handler on l until ctx is cancelled, then shuts down.
+// Serve runs the handler on l until ctx is canceled, then shuts down.
 func Serve(ctx context.Context, l net.Listener, h http.Handler) error {
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)

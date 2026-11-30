@@ -5,7 +5,8 @@ import type { Api } from './api/client'
 import { ApiContext, SessionContext } from './api/context'
 import type { User } from './api/types'
 import { Layout } from './components/Layout'
-import { I18nProvider, initialLanguage } from './i18n/I18nProvider'
+import { I18nProvider } from './i18n/I18nProvider'
+import { initialLanguage } from './i18n/language'
 import type { Language } from './i18n/messages'
 import { Dashboard } from './pages/Dashboard'
 import { Landing } from './pages/Landing'
@@ -35,12 +36,13 @@ export function App({ api }: { api: Api }) {
     [boot, signOut],
   )
 
-  if (boot.status === 'loading')
+  if (boot.status === 'loading') {
     return (
       <Center h="100vh">
         <Loader type="dots" aria-label="Loading" />
       </Center>
     )
+  }
 
   return (
     <ApiContext.Provider value={api}>

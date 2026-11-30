@@ -15,11 +15,16 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx, os.Args[1:], os.Getenv, net.Listen); err != nil {
+	if err := runUntilSignal(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// runUntilSignal serves until SIGINT/SIGTERM, then shuts down gracefully.
+func runUntilSignal() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return run(ctx, os.Args[1:], os.Getenv, net.Listen)
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string, listen func(network, addr string) (net.Listener, error)) error {
@@ -30,7 +35,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, listen 
 	fake := fakegoogle.New(fakegoogle.DefaultUsers)
 	deps := app.DefaultDeps(fake)
 	deps.Mount = fake.Routes
-	h, err := app.NewHandler(cfg, deps)
+	h, err := app.NewHandler(&cfg, deps)
 	if err != nil {
 		return err
 	}

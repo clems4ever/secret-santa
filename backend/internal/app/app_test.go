@@ -62,9 +62,15 @@ func TestDefaultDeps(t *testing.T) {
 
 func staticDir(t *testing.T) string {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html>app</html>"), 0o644)
-	os.MkdirAll(filepath.Join(dir, "assets"), 0o755)
-	os.WriteFile(filepath.Join(dir, "assets", "app.js"), []byte("js"), 0o644)
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html>app</html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "assets"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "assets", "app.js"), []byte("js"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	return dir
 }
 
@@ -74,10 +80,10 @@ func TestHandlerEndToEnd(t *testing.T) {
 	mounted := false
 	d.Mount = func(mux *http.ServeMux) {
 		mounted = true
-		mux.HandleFunc("GET /extra", func(w http.ResponseWriter, _ *http.Request) {})
+		mux.HandleFunc("GET /extra", func(http.ResponseWriter, *http.Request) {})
 	}
 	cfg := Config{StaticDir: dir, DataFile: filepath.Join(t.TempDir(), "db.json"), SessionKey: []byte(strings.Repeat("k", 32))}
-	h, err := NewHandler(cfg, d)
+	h, err := NewHandler(&cfg, d)
 	if err != nil || !mounted {
 		t.Fatal(err)
 	}
@@ -86,18 +92,14 @@ func TestHandlerEndToEnd(t *testing.T) {
 	client := srv.Client()
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
-	get := func(path string, cookies ...*http.Cookie) *http.Response {
-		req, _ := http.NewRequest("GET", srv.URL+path, nil)
+	get := func(path string, cookies ...*http.Cookie) fetched {
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+path, http.NoBody)
 		for _, c := range cookies {
 			req.AddCookie(c)
 		}
-		res, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res
+		return fetch(t, client, req)
 	}
-	body := func(res *http.Response) string { b, _ := io.ReadAll(res.Body); res.Body.Close(); return string(b) }
+	body := func(f fetched) string { return f.Body }
 
 	if res := get("/healthz"); body(res) != "ok" || res.Header.Get("X-Frame-Options") != "DENY" {
 		t.Fatal("healthz / headers")
@@ -108,11 +110,14 @@ func TestHandlerEndToEnd(t *testing.T) {
 	if res := get("/assets/app.js"); body(res) != "js" || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Fatal("asset")
 	}
-	if res := get("/api/unknown"); res.StatusCode != 404 {
+	if res := get("/api/unknown"); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("unknown api = %d", res.StatusCode)
 	}
-	if res := get("/api/me"); res.StatusCode != 401 {
-		t.Fatal("me should need auth")
+	if res := get("/api/me"); res.StatusCode != http.StatusOK || strings.TrimSpace(res.Body) != "null" {
+		t.Fatalf("signed-out me = %d %q", res.StatusCode, res.Body)
+	}
+	if res := get("/api/projects"); res.StatusCode != http.StatusUnauthorized {
+		t.Fatal("projects should need auth")
 	}
 
 	login := get("/auth/login?next=/p/x")
@@ -132,39 +137,76 @@ func TestHandlerEndToEnd(t *testing.T) {
 	}
 }
 
+// fetched is a response read in full, with its body closed.
+type fetched struct {
+	StatusCode int
+	Header     http.Header
+	Body       string
+	cookies    []*http.Cookie
+}
+
+func (f fetched) Cookies() []*http.Cookie { return f.cookies }
+
+func fetch(t *testing.T, client *http.Client, req *http.Request) fetched {
+	t.Helper()
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fetched{StatusCode: res.StatusCode, Header: res.Header, Body: string(b), cookies: res.Cookies()}
+}
+
+func listen(t *testing.T) net.Listener {
+	t.Helper()
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
 func TestHandlerDefaults(t *testing.T) {
-	h, err := NewHandler(Config{}, testDeps())
+	h, err := NewHandler(&Config{}, testDeps())
 	if err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/healthz", http.NoBody))
 	if rec.Code != 200 {
 		t.Fatal(rec.Code)
 	}
 	bad := filepath.Join(t.TempDir(), "db.json")
-	os.WriteFile(bad, []byte("{"), 0o644)
-	if _, err := NewHandler(Config{DataFile: bad}, testDeps()); err == nil {
+	if err := os.WriteFile(bad, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewHandler(&Config{DataFile: bad}, testDeps()); err == nil {
 		t.Fatal("corrupt data file should fail")
 	}
 }
 
 func TestServe(t *testing.T) {
-	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	l := listen(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error)
 	go func() { done <- Serve(ctx, l, http.NotFoundHandler()) }()
-	res, err := http.Get("http://" + l.Addr().String() + "/")
-	if err != nil || res.StatusCode != 404 {
-		t.Fatal(err)
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+l.Addr().String()+"/", http.NoBody)
+	if res := fetch(t, http.DefaultClient, req); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d", res.StatusCode)
 	}
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 
-	l, _ = net.Listen("tcp", "127.0.0.1:0")
-	l.Close()
+	l = listen(t)
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
 	select {
 	case err := <-func() chan error {
 		c := make(chan error, 1)
@@ -206,10 +248,46 @@ func TestLoadConfigLanguage(t *testing.T) {
 }
 
 func TestPublicConfigEndpoint(t *testing.T) {
-	h, _ := NewHandler(Config{DefaultLanguage: "fr"}, testDeps())
+	h, _ := NewHandler(&Config{DefaultLanguage: "fr"}, testDeps())
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/config", nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/config", http.NoBody))
 	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"defaultLanguage":"fr"}` {
 		t.Fatalf("config = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerRejectsMissingStaticDir(t *testing.T) {
+	if _, err := NewHandler(&Config{StaticDir: filepath.Join(t.TempDir(), "missing")}, testDeps()); err == nil {
+		t.Fatal("a missing static directory should fail at startup")
+	}
+}
+
+func TestSPAStaysInsideItsDirectory(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "site")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(parent, "secret.txt"), []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(parent, "secret.txt"), filepath.Join(dir, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	h, err := SPA(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"/../secret.txt", "/%2e%2e/secret.txt", "/link.txt"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+		req.URL.Path = target
+		h.ServeHTTP(rec, req)
+		if strings.Contains(rec.Body.String(), "secret") {
+			t.Fatalf("%s escaped the static directory: %q", target, rec.Body.String())
+		}
 	}
 }

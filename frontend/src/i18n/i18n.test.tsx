@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
 import { alice, bob, carla, FakeApi } from '../test/fakeApi'
 import { renderApp } from '../test/render'
-import { I18nProvider, initialLanguage, isLanguage, useI18n } from './I18nProvider'
+import { I18nProvider } from './I18nProvider'
+import { initialLanguage, isLanguage } from './language'
+import { useI18n } from './useI18n'
 import { languages, messages } from './messages'
 
 type Tree = { [k: string]: unknown }
@@ -23,8 +25,8 @@ function strings(obj: Tree): string[] {
 
 describe('messages', () => {
   it('every language has exactly the same keys and kinds as English', () => {
-    const reference = shape(messages.en).sort()
-    for (const l of languages) expect(shape(messages[l]).sort()).toEqual(reference)
+    const reference = shape(messages.en).toSorted()
+    for (const l of languages) expect(shape(messages[l]).toSorted()).toEqual(reference)
   })
 
   it('French is actually translated', () => {
@@ -36,8 +38,8 @@ describe('messages', () => {
 
   it('French uses French punctuation spacing', () => {
     for (const s of strings(messages.fr)) {
-      expect(s, s).not.toMatch(/\S[!?]/u)
-      expect(s, s).not.toMatch(/ [!?]/)
+      expect(s).not.toMatch(/\S[!?]/u)
+      expect(s).not.toMatch(/ [!?]/)
     }
   })
 
@@ -51,8 +53,9 @@ describe('messages', () => {
   })
 })
 
+const storage = (v: string | null) => ({ getItem: () => v })
+
 describe('initialLanguage', () => {
-  const storage = (v: string | null) => ({ getItem: () => v })
   it('prefers the saved choice, then the server default, then English', () => {
     expect(initialLanguage('en', storage('fr'))).toBe('fr')
     expect(initialLanguage('fr', storage(null))).toBe('fr')

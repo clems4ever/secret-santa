@@ -24,7 +24,9 @@ type FileSystem interface {
 type OSFileSystem struct{}
 
 // ReadFile reads a file from disk.
-func (OSFileSystem) ReadFile(name string) ([]byte, error) { return os.ReadFile(name) }
+func (OSFileSystem) ReadFile(name string) ([]byte, error) {
+	return os.ReadFile(name) //nolint:gosec // G304: the operator-configured DATA_FILE, not user input
+}
 
 // WriteFile writes a file atomically.
 func (OSFileSystem) WriteFile(name string, data []byte) error {
@@ -32,9 +34,9 @@ func (OSFileSystem) WriteFile(name string, data []byte) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }() // no-op once renamed
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {

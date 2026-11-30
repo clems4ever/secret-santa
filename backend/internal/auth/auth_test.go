@@ -56,7 +56,7 @@ func TestSessionCookies(t *testing.T) {
 	if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode || c.Name != SessionCookie {
 		t.Fatalf("bad cookie %+v", c)
 	}
-	req := httptest.NewRequest("GET", "/", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", http.NoBody)
 	if _, ok := s.User(req); ok {
 		t.Fatal("no cookie should mean no user")
 	}
@@ -113,17 +113,28 @@ func newFlow(p Provider, public string) (*Flow, *http.ServeMux) {
 	return f, mux
 }
 
-func do(mux http.Handler, method, target string, cookies ...*http.Cookie) *http.Response {
-	req := httptest.NewRequest(method, target, nil)
+// result is a recorded response whose body has already been closed.
+type result struct {
+	StatusCode int
+	Header     http.Header
+	cookies    []*http.Cookie
+}
+
+func (r result) Cookies() []*http.Cookie { return r.cookies }
+
+func do(mux http.Handler, method, target string, cookies ...*http.Cookie) result {
+	req := httptest.NewRequestWithContext(context.Background(), method, target, http.NoBody)
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
-	return rec.Result()
+	res := rec.Result()
+	defer func() { _ = res.Body.Close() }()
+	return result{StatusCode: res.StatusCode, Header: res.Header, cookies: res.Cookies()}
 }
 
-func cookie(res *http.Response, name string) *http.Cookie {
+func cookie(res result, name string) *http.Cookie {
 	for _, c := range res.Cookies() {
 		if c.Name == name {
 			return c
@@ -185,35 +196,38 @@ func TestCallbackFailures(t *testing.T) {
 
 func TestRedirectURIFromRequest(t *testing.T) {
 	f := &Flow{}
-	r := httptest.NewRequest("GET", "/", nil)
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", http.NoBody)
 	r.Host = "h.test"
 	r.Header.Set("X-Forwarded-Proto", "https")
 	if got := f.redirectURI(r); got != "https://h.test/auth/callback" {
 		t.Fatal(got)
 	}
-	r = httptest.NewRequest("GET", "https://h.test/", nil)
+	r = httptest.NewRequestWithContext(context.Background(), http.MethodGet, "https://h.test/", http.NoBody)
 	if got := f.redirectURI(r); got != "https://h.test/auth/callback" {
 		t.Fatal(got)
 	}
 }
 
-func googleServer(t *testing.T, tokenStatus int, token string, info string) *httptest.Server {
+func googleServer(t *testing.T, tokenStatus int, token, info string) *httptest.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
-		r.ParseForm()
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "bad form", http.StatusBadRequest)
+			return
+		}
 		if r.Form.Get("code") != "c0de" || r.Form.Get("client_secret") != "sec" || r.Form.Get("grant_type") != "authorization_code" {
-			http.Error(w, "bad", 400)
+			http.Error(w, "bad", http.StatusBadRequest)
 			return
 		}
 		w.WriteHeader(tokenStatus)
-		w.Write([]byte(`{"access_token":"` + token + `"}`))
+		_, _ = w.Write([]byte(`{"access_token":"` + token + `"}`))
 	})
 	mux.HandleFunc("GET /userinfo", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer tok" {
-			http.Error(w, "unauth", 401)
+			http.Error(w, "unauth", http.StatusUnauthorized)
 			return
 		}
-		w.Write([]byte(info))
+		_, _ = w.Write([]byte(info))
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -259,7 +273,7 @@ func TestGoogleExchangeErrors(t *testing.T) {
 		"wrong token":  newTestGoogle(googleServer(t, 200, "nope", "")),
 		"unverified":   newTestGoogle(googleServer(t, 200, "tok", `{"sub":"1","email_verified":false}`)),
 		"bad json":     newTestGoogle(googleServer(t, 200, "tok", `{`)),
-		"unreachable":  {TokenEndpoint: "http://127.0.0.1:1/token", HTTP: http.DefaultClient},
+		"unreachable":  {TokenEndpoint: "http://127.0.0.1:1/token", HTTP: http.DefaultClient}, //nolint:gosec // G101: test URL, not a credential
 	}
 	for name, g := range cases {
 		if _, err := g.Exchange(ctx, "c0de", ""); err == nil {

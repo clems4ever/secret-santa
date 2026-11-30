@@ -63,7 +63,7 @@ func (f *Flow) login(w http.ResponseWriter, r *http.Request) {
 	v := url.Values{"s": {state}, "n": {next}}
 	c := f.Sessions.cookie(stateCookie, v.Encode(), 600)
 	http.SetCookie(w, c)
-	http.Redirect(w, r, f.Provider.AuthURL(state, f.redirectURI(r)), http.StatusFound)
+	http.Redirect(w, r, f.Provider.AuthURL(state, f.redirectURI(r)), http.StatusFound) //nolint:gosec // G710: the identity provider's own sign-in URL
 }
 
 func (f *Flow) callback(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +89,7 @@ func (f *Flow) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.Sessions.Issue(w, u)
-	http.Redirect(w, r, SafeNext(saved.Get("n")), http.StatusFound)
+	http.Redirect(w, r, SafeNext(saved.Get("n")), http.StatusFound) //nolint:gosec // G710: SafeNext only allows same-site relative paths
 }
 
 func (f *Flow) logout(w http.ResponseWriter, _ *http.Request) {

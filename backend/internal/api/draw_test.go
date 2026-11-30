@@ -20,7 +20,7 @@ import (
 func bigGroup(t *testing.T, n int) (http.Handler, headerAuth) {
 	t.Helper()
 	auth := headerAuth{}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		id := fmt.Sprintf("u%d", i)
 		auth[id] = santa.User{ID: id, Name: "Name " + id}
 	}
@@ -89,7 +89,7 @@ func TestMembersOnlySeeTheirOwnMatch(t *testing.T) {
 	h, auth := bigGroup(t, 6)
 	call(t, h, "u0", "POST", "/api/projects/p1/draw", "", nil)
 	for id := range auth {
-		req := httptest.NewRequest("GET", "/api/projects/p1", nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/projects/p1", http.NoBody)
 		req.Header.Set("X-User", id)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -122,7 +122,7 @@ func TestRedrawEndpoint(t *testing.T) {
 	if fmt.Sprint(matches(t, h, auth)) != fmt.Sprint(before) {
 		t.Fatal("rejected redraws must not change matches")
 	}
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		var v ProjectView
 		if code := call(t, h, "u0", "POST", "/api/projects/p1/redraw", "", &v); code != 200 || v.DrawnAt == nil {
 			t.Fatalf("redraw = %d", code)
@@ -155,7 +155,8 @@ func TestOrganizerDeletesGroupForEveryone(t *testing.T) {
 			t.Fatalf("%s still sees the group: %d", id, code)
 		}
 		var list []ProjectView
-		if call(t, h, id, "GET", "/api/projects", "", &list); len(list) != 0 {
+		call(t, h, id, "GET", "/api/projects", "", &list)
+		if len(list) != 0 {
 			t.Fatalf("%s still lists the group", id)
 		}
 	}
@@ -175,7 +176,7 @@ func TestEachMemberGivesOneGiftAndIsGiftedOnce(t *testing.T) {
 	// draw and after several redraws.
 	h, auth := bigGroup(t, 12)
 	call(t, h, "u0", "POST", "/api/projects/p1/draw", "", nil)
-	for round := 0; round < 6; round++ {
+	for round := range 6 {
 		gifted := map[string]int{}
 		for id := range auth {
 			var v ProjectView
