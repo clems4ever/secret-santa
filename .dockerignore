@@ -9,3 +9,4 @@ e2e
 *.md
 docker-compose*.yml
 .env*
+docs
