@@ -9,12 +9,12 @@ describe('HttpApi', () => {
   it('sends JSON requests and parses responses', async () => {
     const fetchFn = vi.fn().mockResolvedValue(respond(201, { id: 'x' }))
     const api = new HttpApi(fetchFn)
-    await expect(api.createProject({ title: 't', description: 'd' })).resolves.toEqual({ id: 'x' })
+    await expect(api.createProject({ title: 't', description: 'd', eventDate: null })).resolves.toEqual({ id: 'x' })
     expect(fetchFn).toHaveBeenCalledWith('/api/projects', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: '{"title":"t","description":"d"}',
+      body: '{"title":"t","description":"d","eventDate":""}',
     })
   })
 
@@ -73,4 +73,13 @@ describe('HttpApi config and error codes', () => {
     const api = new HttpApi(vi.fn().mockResolvedValue(respond(403, { error: 'nope', code: 'forbidden' })))
     await expect(api.draw('p')).rejects.toMatchObject({ status: 403, code: 'forbidden', message: 'nope' })
   })
+})
+
+it('updates project details with PATCH', async () => {
+  const fetchFn = vi.fn().mockResolvedValue(respond(200, { id: 'p' }))
+  await new HttpApi(fetchFn).updateProject('p', { title: 'T', description: '', eventDate: '2026-12-19' })
+  expect(fetchFn).toHaveBeenCalledWith('/api/projects/p', expect.objectContaining({
+    method: 'PATCH',
+    body: '{"title":"T","description":"","eventDate":"2026-12-19"}',
+  }))
 })

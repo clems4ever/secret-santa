@@ -1,10 +1,11 @@
 import { ApiError, type Api } from '../api/client'
-import { MIN_MEMBERS_TO_DRAW, type NewProject, type Person, type Project, type User } from '../api/types'
+import { MIN_MEMBERS_TO_DRAW, type ProjectDetails, type Person, type Project, type User } from '../api/types'
 
 interface Stored {
   id: string
   title: string
   description: string
+  eventDate: string | null
   ownerId: string
   members: Person[]
   assignments: Record<string, string> | null
@@ -51,6 +52,7 @@ export class FakeApi implements Api {
       id: p.id,
       title: p.title,
       description: p.description,
+      eventDate: p.eventDate,
       createdAt: p.createdAt,
       drawnAt: p.drawnAt,
       owner,
@@ -61,12 +63,13 @@ export class FakeApi implements Api {
     }
   }
 
-  seed(owner: User, title: string, others: User[] = [], description = ''): string {
+  seed(owner: User, title: string, others: User[] = [], description = '', eventDate: string | null = null): string {
     const id = `p${++this.seq}`
     this.projects.set(id, {
       id,
       title,
       description,
+      eventDate,
       ownerId: owner.id,
       members: [owner, ...others].map(({ id, name, picture }) => ({ id, name, picture })),
       assignments: null,
@@ -94,8 +97,16 @@ export class FakeApi implements Api {
       [...this.projects.values()].filter((p) => p.members.some((m) => m.id === u.id)).map((p) => this.view(p, u.id)),
     )
   }
-  createProject(input: NewProject) {
-    return this.guard((u) => this.view(this.find(this.seed(u, input.title, [], input.description)), u.id))
+  createProject(d: ProjectDetails) {
+    return this.guard((u) => this.view(this.find(this.seed(u, d.title, [], d.description, d.eventDate)), u.id))
+  }
+  updateProject(id: string, d: ProjectDetails) {
+    return this.guard((u) => {
+      const p = this.find(id)
+      if (p.ownerId !== u.id) throw new ApiError(403, 'only the organizer can do that', 'forbidden')
+      Object.assign(p, { title: d.title, description: d.description, eventDate: d.eventDate })
+      return this.view(p, u.id)
+    })
   }
   getProject(id: string) {
     return this.guard((u) => this.view(this.find(id), u.id))

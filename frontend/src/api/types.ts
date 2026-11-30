@@ -15,6 +15,8 @@ export interface Project {
   id: string
   title: string
   description: string
+  /** Day of the exchange, YYYY-MM-DD. */
+  eventDate: string | null
   createdAt: string
   drawnAt: string | null
   owner: Person
@@ -24,9 +26,11 @@ export interface Project {
   giftee: Person | null
 }
 
-export interface NewProject {
+export interface ProjectDetails {
   title: string
   description: string
+  /** YYYY-MM-DD, or null for no date. */
+  eventDate: string | null
 }
 
 export const MIN_MEMBERS_TO_DRAW = 3

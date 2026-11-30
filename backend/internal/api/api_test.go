@@ -217,3 +217,49 @@ func TestErrorsCarryStableCodes(t *testing.T) {
 		t.Errorf("500 body = %v", body)
 	}
 }
+
+func TestEventDateAndEditing(t *testing.T) {
+	h := newServer(store.NewMemory())
+	var v ProjectView
+	if code := call(t, h, "a", "POST", "/api/projects", `{"title":"Party","eventDate":"2026-12-19"}`, &v); code != 201 || v.EventDate == nil || *v.EventDate != "2026-12-19" {
+		t.Fatalf("create = %d %+v", code, v)
+	}
+	raw := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/api/projects/p1", nil)
+	req.Header.Set("X-User", "b")
+	h.ServeHTTP(raw, req)
+	if !strings.Contains(raw.Body.String(), `"eventDate":"2026-12-19"`) {
+		t.Fatalf("non-members see the date too: %s", raw.Body.String())
+	}
+	var body map[string]string
+	if code := call(t, h, "a", "POST", "/api/projects", `{"title":"Bad","eventDate":"31/12/2026"}`, &body); code != 400 || body["code"] != "invalid" {
+		t.Fatalf("bad date = %d %v", code, body)
+	}
+
+	if code := call(t, h, "a", "PATCH", "/api/projects/p1", `{"title":"Renamed","description":"Bring snacks","eventDate":""}`, &v); code != 200 {
+		t.Fatalf("update = %d", code)
+	}
+	if v.Title != "Renamed" || v.Description != "Bring snacks" || v.EventDate != nil {
+		t.Fatalf("updated view = %+v", v)
+	}
+	call(t, h, "b", "POST", "/api/projects/p1/join", "", nil)
+	for _, tc := range []struct {
+		user, body string
+		want       int
+	}{
+		{"b", `{"title":"Mine now"}`, 403},
+		{"", `{"title":"x"}`, 401},
+		{"a", `nope`, 400},
+		{"a", `{"title":""}`, 400},
+	} {
+		if code := call(t, h, tc.user, "PATCH", "/api/projects/p1", tc.body, nil); code != tc.want {
+			t.Errorf("PATCH as %q %s = %d, want %d", tc.user, tc.body, code, tc.want)
+		}
+	}
+	if code := call(t, h, "a", "PATCH", "/api/projects/zz", `{"title":"x"}`, nil); code != 404 {
+		t.Errorf("PATCH missing = %d", code)
+	}
+	if code := call(t, h, "a", "POST", "/api/projects", `nope`, nil); code != 400 {
+		t.Errorf("create bad body = %d", code)
+	}
+}

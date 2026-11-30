@@ -1,4 +1,4 @@
-import type { NewProject, Project, User } from './types'
+import type { Project, ProjectDetails, User } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -22,7 +22,8 @@ export interface Api {
   logout(): Promise<void>
   loginUrl(next: string): string
   listProjects(): Promise<Project[]>
-  createProject(input: NewProject): Promise<Project>
+  createProject(details: ProjectDetails): Promise<Project>
+  updateProject(id: string, details: ProjectDetails): Promise<Project>
   getProject(id: string): Promise<Project>
   join(id: string): Promise<Project>
   leave(id: string): Promise<Project>
@@ -31,6 +32,8 @@ export interface Api {
   removeMember(id: string, memberId: string): Promise<Project>
   deleteProject(id: string): Promise<void>
 }
+
+const body = (d: ProjectDetails) => ({ title: d.title, description: d.description, eventDate: d.eventDate ?? '' })
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -67,7 +70,9 @@ export class HttpApi implements Api {
   logout = () => this.request<void>('POST', '/auth/logout')
   loginUrl = (next: string) => `/auth/login?next=${encodeURIComponent(next)}`
   listProjects = () => this.request<Project[]>('GET', '/api/projects')
-  createProject = (input: NewProject) => this.request<Project>('POST', '/api/projects', input)
+  createProject = (details: ProjectDetails) => this.request<Project>('POST', '/api/projects', body(details))
+  updateProject = (id: string, details: ProjectDetails) =>
+    this.request<Project>('PATCH', `/api/projects/${encodeURIComponent(id)}`, body(details))
   getProject = (id: string) => this.request<Project>('GET', `/api/projects/${encodeURIComponent(id)}`)
   join = (id: string) => this.request<Project>('POST', `/api/projects/${encodeURIComponent(id)}/join`)
   leave = (id: string) => this.request<Project>('POST', `/api/projects/${encodeURIComponent(id)}/leave`)

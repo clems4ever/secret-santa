@@ -43,6 +43,7 @@ type Project struct {
 	ID          string            `json:"id"`
 	Title       string            `json:"title"`
 	Description string            `json:"description"`
+	EventDate   string            `json:"eventDate,omitempty"` // YYYY-MM-DD, optional
 	OwnerID     string            `json:"ownerId"`
 	Members     []User            `json:"members"`
 	Assignments map[string]string `json:"assignments,omitempty"` // giver ID -> receiver ID
@@ -121,16 +122,43 @@ func NewService(store Store, newID func() string, now func() time.Time, shuffle 
 
 func clean(s string) string { return strings.TrimSpace(s) }
 
+// Details are the organizer-editable fields of a project.
+type Details struct {
+	Title       string
+	Description string
+	// EventDate is the day of the exchange as YYYY-MM-DD, or empty.
+	EventDate string
+}
+
+// DateLayout is the format of Details.EventDate.
+const DateLayout = "2006-01-02"
+
+// normalize trims and validates the details.
+func (d Details) normalize() (Details, error) {
+	d.Title, d.Description, d.EventDate = clean(d.Title), clean(d.Description), clean(d.EventDate)
+	if d.Title == "" || utf8.RuneCountInString(d.Title) > MaxTitleLen || utf8.RuneCountInString(d.Description) > MaxDescriptionLen {
+		return d, ErrInvalid
+	}
+	if d.EventDate != "" {
+		t, err := time.Parse(DateLayout, d.EventDate)
+		if err != nil || t.Year() < 2000 || t.Year() > 2100 {
+			return d, ErrInvalid
+		}
+	}
+	return d, nil
+}
+
 // Create starts a new project owned by owner, who is also its first member.
-func (s *Service) Create(ctx context.Context, owner User, title, description string) (*Project, error) {
-	title, description = clean(title), clean(description)
-	if title == "" || utf8.RuneCountInString(title) > MaxTitleLen || utf8.RuneCountInString(description) > MaxDescriptionLen {
-		return nil, ErrInvalid
+func (s *Service) Create(ctx context.Context, owner User, details Details) (*Project, error) {
+	d, err := details.normalize()
+	if err != nil {
+		return nil, err
 	}
 	p := &Project{
 		ID:          s.newID(),
-		Title:       title,
-		Description: description,
+		Title:       d.Title,
+		Description: d.Description,
+		EventDate:   d.EventDate,
 		OwnerID:     owner.ID,
 		Members:     []User{owner},
 		CreatedAt:   s.now().UTC(),
@@ -139,6 +167,22 @@ func (s *Service) Create(ctx context.Context, owner User, title, description str
 		return nil, err
 	}
 	return p, nil
+}
+
+// UpdateDetails lets the organizer change the title, description and date,
+// before or after the draw.
+func (s *Service) UpdateDetails(ctx context.Context, id, actorID string, details Details) (*Project, error) {
+	d, err := details.normalize()
+	if err != nil {
+		return nil, err
+	}
+	return s.store.Update(ctx, id, func(p *Project) error {
+		if p.OwnerID != actorID {
+			return ErrForbidden
+		}
+		p.Title, p.Description, p.EventDate = d.Title, d.Description, d.EventDate
+		return nil
+	})
 }
 
 // Get returns a project.

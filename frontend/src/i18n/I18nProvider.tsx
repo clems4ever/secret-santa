@@ -1,5 +1,8 @@
+import { DatesProvider } from '@mantine/dates'
+import 'dayjs/locale/fr'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
+import { formatDayLong, formatDayShort, formatRelativeDay } from './dates'
 import { languages, messages, type Language, type Messages } from './messages'
 
 const STORAGE_KEY = 'santa.language'
@@ -20,6 +23,12 @@ export interface I18n {
   t: Messages
   setLanguage: (l: Language) => void
   formatDate: (iso: string) => string
+  /** Event day (YYYY-MM-DD) as a full date. */
+  formatDay: (day: string) => string
+  /** Event day (YYYY-MM-DD) in a compact form. */
+  formatDayShort: (day: string) => string
+  /** "Tomorrow", "In 19 days"… */
+  formatRelativeDay: (day: string) => string
   /** Translates an API error by its code, falling back to its message. */
   errorMessage: (e: unknown) => string
 }
@@ -46,6 +55,9 @@ export function I18nProvider({ initial, children }: { initial: Language; childre
       t,
       setLanguage,
       formatDate: (iso) => dates.format(new Date(iso)),
+      formatDay: (day) => formatDayLong(day, language),
+      formatDayShort: (day) => formatDayShort(day, language),
+      formatRelativeDay: (day) => formatRelativeDay(day, language),
       errorMessage: (e) => {
         if (e instanceof ApiError && e.code && t.errors[e.code]) return t.errors[e.code]
         return e instanceof Error ? e.message : t.common.somethingWrong
@@ -53,7 +65,11 @@ export function I18nProvider({ initial, children }: { initial: Language; childre
     }
   }, [language, setLanguage])
 
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
+  return (
+    <I18nContext.Provider value={value}>
+      <DatesProvider settings={{ locale: language, firstDayOfWeek: language === 'fr' ? 1 : 0 }}>{children}</DatesProvider>
+    </I18nContext.Provider>
+  )
 }
 
 export function useI18n(): I18n {

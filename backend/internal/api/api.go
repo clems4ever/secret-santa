@@ -35,6 +35,7 @@ func (a *API) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects", a.authed(a.create))
 	mux.HandleFunc("GET /api/projects/{id}", a.authed(a.get))
 	mux.HandleFunc("DELETE /api/projects/{id}", a.authed(a.delete))
+	mux.HandleFunc("PATCH /api/projects/{id}", a.authed(a.update))
 	mux.HandleFunc("POST /api/projects/{id}/join", a.authed(a.join))
 	mux.HandleFunc("POST /api/projects/{id}/leave", a.authed(a.leave))
 	mux.HandleFunc("POST /api/projects/{id}/draw", a.authed(a.draw))
@@ -67,6 +68,7 @@ type ProjectView struct {
 	ID          string     `json:"id"`
 	Title       string     `json:"title"`
 	Description string     `json:"description"`
+	EventDate   *string    `json:"eventDate"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	DrawnAt     *time.Time `json:"drawnAt"`
 	Owner       Person     `json:"owner"`
@@ -76,15 +78,23 @@ type ProjectView struct {
 	Giftee      *Person    `json:"giftee"`
 }
 
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 func person(u santa.User) Person { return Person{ID: u.ID, Name: u.Name, Picture: u.Picture} }
 
 func view(p *santa.Project, viewer string) ProjectView {
 	v := ProjectView{
 		ID: p.ID, Title: p.Title, Description: p.Description,
 		CreatedAt: p.CreatedAt, DrawnAt: p.DrawnAt,
-		Members:  make([]Person, 0, len(p.Members)),
-		IsOwner:  p.OwnerID == viewer,
-		IsMember: p.IsMember(viewer),
+		EventDate: optional(p.EventDate),
+		Members:   make([]Person, 0, len(p.Members)),
+		IsOwner:   p.OwnerID == viewer,
+		IsMember:  p.IsMember(viewer),
 	}
 	for _, m := range p.Members {
 		v.Members = append(v.Members, person(m))
@@ -118,17 +128,38 @@ func (a *API) list(w http.ResponseWriter, r *http.Request, u santa.User) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (a *API) create(w http.ResponseWriter, r *http.Request, u santa.User) {
-	var in struct {
-		Title       string `json:"title"`
-		Description string `json:"description"`
-	}
+// detailsInput is the body of create and update requests.
+type detailsInput struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	EventDate   string `json:"eventDate"`
+}
+
+func readDetails(w http.ResponseWriter, r *http.Request) (santa.Details, bool) {
+	var in detailsInput
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "invalid request body")
+		return santa.Details{}, false
+	}
+	return santa.Details{Title: in.Title, Description: in.Description, EventDate: in.EventDate}, true
+}
+
+func (a *API) create(w http.ResponseWriter, r *http.Request, u santa.User) {
+	d, ok := readDetails(w, r)
+	if !ok {
 		return
 	}
-	p, err := a.svc.Create(r.Context(), u, in.Title, in.Description)
+	p, err := a.svc.Create(r.Context(), u, d)
 	a.respond(w, p, u, err, http.StatusCreated)
+}
+
+func (a *API) update(w http.ResponseWriter, r *http.Request, u santa.User) {
+	d, ok := readDetails(w, r)
+	if !ok {
+		return
+	}
+	p, err := a.svc.UpdateDetails(r.Context(), r.PathValue("id"), u.ID, d)
+	a.respond(w, p, u, err, http.StatusOK)
 }
 
 func (a *API) get(w http.ResponseWriter, r *http.Request, u santa.User) {

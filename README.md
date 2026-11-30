@@ -2,8 +2,9 @@
 
 [![CI](https://github.com/clems4ever/secret-santa/actions/workflows/ci.yml/badge.svg)](https://github.com/clems4ever/secret-santa/actions/workflows/ci.yml)
 
-Create a group, share the link, draw names. Go backend + React/TypeScript/Mantine frontend,
-Google sign-in, in English and French.
+Create a group (title, optional event date and description), share the link, draw names.
+The organizer can edit the details, redraw or delete the group at any time.
+Go backend + React/TypeScript/Mantine frontend, Google sign-in, in English and French.
 
 ## Layout
 

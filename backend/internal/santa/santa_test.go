@@ -36,7 +36,7 @@ func newService(t *testing.T) *santa.Service {
 
 func TestCreate(t *testing.T) {
 	s := newService(t)
-	p, err := s.Create(ctx, alice, "  Office party ", " fun ")
+	p, err := s.Create(ctx, alice, santa.Details{Title: "  Office party ", Description: " fun "})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestCreate(t *testing.T) {
 		{strings.Repeat("x", santa.MaxTitleLen+1), ""},
 		{"ok", strings.Repeat("x", santa.MaxDescriptionLen+1)},
 	} {
-		if _, err := s.Create(ctx, alice, tc.title, tc.desc); !errors.Is(err, santa.ErrInvalid) {
+		if _, err := s.Create(ctx, alice, santa.Details{Title: tc.title, Description: tc.desc}); !errors.Is(err, santa.ErrInvalid) {
 			t.Errorf("Create(%q) err = %v", tc.title, err)
 		}
 	}
@@ -64,14 +64,14 @@ func (failingStore) Create(context.Context, *santa.Project) error { return error
 
 func TestCreateStoreError(t *testing.T) {
 	s := santa.NewService(failingStore{}, func() string { return "x" }, time.Now, reverse)
-	if _, err := s.Create(ctx, alice, "t", ""); err == nil {
+	if _, err := s.Create(ctx, alice, santa.Details{Title: "t", Description: ""}); err == nil {
 		t.Fatal("expected error")
 	}
 }
 
 func TestJoinLeaveRemove(t *testing.T) {
 	s := newService(t)
-	p, _ := s.Create(ctx, alice, "Party", "")
+	p, _ := s.Create(ctx, alice, santa.Details{Title: "Party", Description: ""})
 	if _, err := s.Join(ctx, p.ID, bob); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestJoinLeaveRemove(t *testing.T) {
 
 func TestDraw(t *testing.T) {
 	s := newService(t)
-	p, _ := s.Create(ctx, alice, "Party", "")
+	p, _ := s.Create(ctx, alice, santa.Details{Title: "Party", Description: ""})
 	s.Join(ctx, p.ID, bob)
 	if _, err := s.Draw(ctx, p.ID, "a"); !errors.Is(err, santa.ErrNotEnough) {
 		t.Fatalf("too few err = %v", err)
@@ -162,7 +162,7 @@ func TestDrawIsAlwaysDerangement(t *testing.T) {
 			}
 		}
 		s := santa.NewService(store.NewMemory(), func() string { return "p" }, time.Now, shuffle)
-		p, _ := s.Create(ctx, alice, "t", "")
+		p, _ := s.Create(ctx, alice, santa.Details{Title: "t", Description: ""})
 		for _, m := range members[1:] {
 			s.Join(ctx, p.ID, m)
 		}
@@ -185,7 +185,7 @@ func TestDrawIsAlwaysDerangement(t *testing.T) {
 
 func TestDeleteAndList(t *testing.T) {
 	s := newService(t)
-	p, _ := s.Create(ctx, alice, "Party", "")
+	p, _ := s.Create(ctx, alice, santa.Details{Title: "Party", Description: ""})
 	if _, err := s.Get(ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -215,5 +215,58 @@ func TestClone(t *testing.T) {
 	*c.DrawnAt = time.Time{}
 	if p.Members[0].Name != "Alice" || p.Assignments["a"] != "b" || !p.DrawnAt.Equal(fixed) {
 		t.Fatal("clone shares state")
+	}
+}
+
+func TestEventDate(t *testing.T) {
+	s := newService(t)
+	p, err := s.Create(ctx, alice, santa.Details{Title: "Party", EventDate: " 2026-12-19 "})
+	if err != nil || p.EventDate != "2026-12-19" {
+		t.Fatalf("create with date: %+v %v", p, err)
+	}
+	if p, _ := s.Create(ctx, alice, santa.Details{Title: "No date"}); p.EventDate != "" {
+		t.Fatal("date should be optional")
+	}
+	for _, bad := range []string{"19/12/2026", "2026-02-30", "2026-13-01", "1999-12-31", "2101-01-01", "tomorrow", "2026-12-19T10:00:00Z"} {
+		if _, err := s.Create(ctx, alice, santa.Details{Title: "x", EventDate: bad}); !errors.Is(err, santa.ErrInvalid) {
+			t.Errorf("date %q: err = %v", bad, err)
+		}
+	}
+	for _, ok := range []string{"2000-01-01", "2100-12-31", "2028-02-29"} {
+		if _, err := s.Create(ctx, alice, santa.Details{Title: "x", EventDate: ok}); err != nil {
+			t.Errorf("date %q: %v", ok, err)
+		}
+	}
+}
+
+func TestUpdateDetails(t *testing.T) {
+	s := newService(t)
+	p, _ := s.Create(ctx, alice, santa.Details{Title: "Party"})
+	s.Join(ctx, p.ID, bob)
+	s.Join(ctx, p.ID, carol)
+
+	u, err := s.UpdateDetails(ctx, p.ID, "a", santa.Details{Title: " New title ", Description: " Budget 20 ", EventDate: "2026-12-24"})
+	if err != nil || u.Title != "New title" || u.Description != "Budget 20" || u.EventDate != "2026-12-24" {
+		t.Fatalf("update: %+v %v", u, err)
+	}
+	if _, err := s.UpdateDetails(ctx, p.ID, "b", santa.Details{Title: "Hijack"}); !errors.Is(err, santa.ErrForbidden) {
+		t.Fatalf("member update: %v", err)
+	}
+	for _, d := range []santa.Details{{Title: ""}, {Title: "x", EventDate: "nope"}} {
+		if _, err := s.UpdateDetails(ctx, p.ID, "a", d); !errors.Is(err, santa.ErrInvalid) {
+			t.Fatalf("invalid %+v: %v", d, err)
+		}
+	}
+	if _, err := s.UpdateDetails(ctx, "missing", "a", santa.Details{Title: "x"}); !errors.Is(err, santa.ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+	// Details stay editable after the draw, and editing never touches the draw.
+	drawn, _ := s.Draw(ctx, p.ID, "a")
+	u, err = s.UpdateDetails(ctx, p.ID, "a", santa.Details{Title: "After", EventDate: ""})
+	if err != nil || u.EventDate != "" || fmt.Sprint(u.Assignments) != fmt.Sprint(drawn.Assignments) || !u.DrawnAt.Equal(*drawn.DrawnAt) {
+		t.Fatalf("update after draw: %+v %v", u, err)
+	}
+	if got, _ := s.Get(ctx, p.ID); got.Title != "After" || len(got.Members) != 3 {
+		t.Fatalf("persisted: %+v", got)
 	}
 }

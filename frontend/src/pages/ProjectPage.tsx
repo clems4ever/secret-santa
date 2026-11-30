@@ -1,6 +1,6 @@
-import { ActionIcon, Anchor, Button, Card, Grid, Group, Menu, Skeleton, Stack, Text, ThemeIcon, Title } from '@mantine/core'
+import { ActionIcon, Anchor, Badge, Button, Card, Grid, Group, Menu, Skeleton, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
-import { IconArrowLeft, IconDots, IconDoorExit, IconHourglass, IconLock, IconArrowsShuffle, IconRefresh, IconTrash, IconUserPlus } from '@tabler/icons-react'
+import { IconArrowLeft, IconCalendarEvent, IconDots, IconPencil, IconDoorExit, IconHourglass, IconLock, IconArrowsShuffle, IconRefresh, IconTrash, IconUserPlus } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
@@ -9,6 +9,7 @@ import { MIN_MEMBERS_TO_DRAW, type Project } from '../api/types'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { GifteeReveal } from '../components/GifteeReveal'
 import { MembersCard } from '../components/MembersCard'
+import { ProjectFormModal } from '../components/ProjectFormModal'
 import { ShareCard } from '../components/ShareCard'
 import { StatusBadge } from '../components/StatusBadge'
 import { useI18n } from '../i18n/I18nProvider'
@@ -41,7 +42,8 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
   const api = useApi()
   const { user } = useSession()
   const navigate = useNavigate()
-  const { t, formatDate, errorMessage } = useI18n()
+  const { t, formatDate, formatDay, formatRelativeDay, errorMessage } = useI18n()
+  const [editing, setEditing] = useState(false)
   const [project, setProject] = useState<Project | null>(null)
   const [missing, setMissing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -196,6 +198,27 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
             {project.isOwner ? t.project.organizedByYou : t.project.organizedBy(project.owner.name)}
             {project.drawnAt && ` · ${t.project.drawnOn(formatDate(project.drawnAt))}`}
           </Text>
+          {project.eventDate ? (
+            <Group gap={8} mt={4} wrap="wrap" data-testid="event-date">
+              <Group gap={6} c="berry.7" wrap="nowrap">
+                <IconCalendarEvent size={18} stroke={1.8} aria-label={t.project.eventDate} />
+                <Text fw={600} c="inherit">
+                  {formatDay(project.eventDate)}
+                </Text>
+              </Group>
+              <Badge variant="light" color="gold" radius="sm" tt="none" fw={600} c="gold.9">
+                {formatRelativeDay(project.eventDate)}
+              </Badge>
+            </Group>
+          ) : (
+            project.isOwner && (
+              <Anchor component="button" type="button" size="sm" mt={4} w="fit-content" onClick={() => setEditing(true)}>
+                <Group gap={6}>
+                  <IconCalendarEvent size={16} /> {t.project.addDate}
+                </Group>
+              </Anchor>
+            )
+          )}
         </Stack>
         {(project.isOwner || canLeave) && (
           <Menu position="bottom-end" shadow="md">
@@ -205,6 +228,11 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
+              {project.isOwner && (
+                <Menu.Item leftSection={<IconPencil size={16} />} onClick={() => setEditing(true)}>
+                  {t.project.edit}
+                </Menu.Item>
+              )}
               {project.isOwner && drawn && (
                 <Menu.Item leftSection={<IconRefresh size={16} />} onClick={() => setConfirm('redraw')}>
                   {t.project.redraw}
@@ -265,6 +293,18 @@ export function ProjectPage({ pollMs = 10000 }: { pollMs?: number }) {
         </Card>
       )}
 
+      {project.isOwner && (
+        <ProjectFormModal
+          opened={editing}
+          project={project}
+          onClose={() => setEditing(false)}
+          onSaved={(p) => {
+            show(p)
+            setEditing(false)
+            notifications.show({ color: 'pine', message: t.project.saved })
+          }}
+        />
+      )}
       <ConfirmModal
         opened={confirm === 'draw'}
         title={t.project.confirmDrawTitle}

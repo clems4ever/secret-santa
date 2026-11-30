@@ -74,6 +74,10 @@ try {
   const alice = pages['Alice Martin']
   await alice.getByRole('button', { name: /new group/i }).first().click()
   await alice.getByLabel('Title').fill('E2E exchange')
+  // Pick the last selectable day shown in the date picker.
+  await alice.getByLabel('Event date').click()
+  await alice.locator('.mantine-DatePickerInput-day:not([data-disabled]):not([data-outside])').last().click()
+  if (shots) await alice.screenshot({ path: `${shots}/create-with-date.png` })
   await alice.getByRole('button', { name: 'Create group' }).click()
   const link = await alice.getByLabel('Invite link').inputValue()
 
@@ -83,6 +87,7 @@ try {
     await page.goto(link)
     await page.getByRole('button', { name: 'Join group' }).click()
     await page.getByText("You're in!", { exact: true }).waitFor()
+    assert.match(await page.getByTestId('event-date').textContent(), /\d{4}/, `${name} sees the event date`)
     pages[name] = page
   }
 

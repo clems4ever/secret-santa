@@ -1,12 +1,12 @@
 import { Alert, AvatarGroup, Box, Button, Card, Group, SimpleGrid, Skeleton, Stack, Text, ThemeIcon, Title } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconGift, IconPlus } from '@tabler/icons-react'
+import { IconCalendarEvent, IconGift, IconPlus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApi, useSession } from '../api/context'
 import type { Project } from '../api/types'
 import { useI18n } from '../i18n/I18nProvider'
-import { CreateProjectModal } from '../components/CreateProjectModal'
+import { ProjectFormModal } from '../components/ProjectFormModal'
 import { OrnamentGarland } from '../components/festive/Ornament'
 import { Snowfall } from '../components/festive/Snowfall'
 import { PersonAvatar } from '../components/PersonAvatar'
@@ -14,7 +14,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import classes from './Dashboard.module.css'
 
 function ProjectCard({ project }: { project: Project }) {
-  const { t } = useI18n()
+  const { t, formatDayShort, formatRelativeDay } = useI18n()
   const shown = project.members.slice(0, 5)
   return (
     <Card component={Link} to={`/p/${project.id}`} className={classes.card} padding="lg">
@@ -24,6 +24,17 @@ function ProjectCard({ project }: { project: Project }) {
         </Text>
         <StatusBadge project={project} />
       </Group>
+      {project.eventDate && (
+        <Group gap={6} mb={6} c="berry.7" wrap="nowrap" data-testid="card-date">
+          <IconCalendarEvent size={15} stroke={1.8} aria-hidden />
+          <Text size="sm" fw={600} c="inherit">
+            {formatDayShort(project.eventDate)}
+          </Text>
+          <Text size="sm" c="dimmed">
+            · {formatRelativeDay(project.eventDate)}
+          </Text>
+        </Group>
+      )}
       <Text c="dimmed" size="sm" lineClamp={2} mih={40}>
         {project.description || t.dashboard.noDescription}
       </Text>
@@ -131,7 +142,7 @@ export function Dashboard() {
         </SimpleGrid>
       )}
 
-      <CreateProjectModal opened={opened} onClose={close} onCreated={(p) => navigate(`/p/${p.id}`)} />
+      <ProjectFormModal opened={opened} onClose={close} onSaved={(p) => navigate(`/p/${p.id}`)} />
     </Stack>
   )
 }

@@ -35,7 +35,7 @@ func users(n int) []santa.User {
 // group creates a project owned by members[0] with everyone joined.
 func group(t testing.TB, svc *santa.Service, members []santa.User) *santa.Project {
 	t.Helper()
-	p, err := svc.Create(ctx, members[0], "Group", "")
+	p, err := svc.Create(ctx, members[0], santa.Details{Title: "Group", Description: ""})
 	if err != nil {
 		t.Fatal(err)
 	}
